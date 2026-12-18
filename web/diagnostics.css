@@ -471,9 +471,6 @@ dialog.probeUI.centered.patrolDialog{padding:20px 18px}
 :where(.diagPage,.probeUI) .directTag{color:#516784}
 :where(.diagPage,.probeUI) .site-row .timingButton{gap:0;cursor:pointer;border-radius:8px;padding:2px 4px 2px 3px;margin-right:-4px}
 :where(.diagPage,.probeUI) .site-row .timingButton:hover{background:#f3f7ff}
-:where(.diagPage,.probeUI) .retestGlyph{display:inline-flex;align-items:center;margin-left:1px;color:#7f94ae}
-:where(.diagPage,.probeUI) .timing .retestGlyph svg{color:#7f94ae}
-:where(.diagPage,.probeUI) .site-row .timingButton:hover .retestGlyph svg{color:var(--p)}
 :where(.diagPage,.probeUI) .site-row.rowLoading{background:#f6f9ff;box-shadow:0 0 0 6px #f6f9ff}
 :where(.diagPage,.probeUI) .loadingTiming .timingMain{gap:6px;color:var(--p);font-weight:560}
 :where(.diagPage,.probeUI) .siteSpin{display:inline-block;flex:none;width:13px;height:13px;border:2px solid #b9c9e1;border-top-color:var(--p);border-radius:50%;animation:siteSpin .8s linear infinite}

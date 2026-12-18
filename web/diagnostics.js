@@ -184,14 +184,14 @@ function siteRow(t) {
   } else if (usable) {
     right = action(
       'retest:' + t.id,
-      `<span class="timingMain">${ms(r.elapsed)}${I('good', 16)}<span class="retestGlyph">${I('refresh', 13)}</span></span><small class="age">${h(ageText(r.checked_at))}</small>`,
+      `<span class="timingMain">${ms(r.elapsed)}${I('good', 16)}</span><small class="age">${h(ageText(r.checked_at))}</small>`,
       'timing timingButton',
       `type="button" aria-label="重测 ${h(t.name)}" title="点击重测"`,
     );
   } else {
     right = action(
       'retest:' + t.id,
-      `<span class="timingMain">${label}${I(r.state === 'timeout' ? 'clock' : tone === 'warm' ? 'shield' : 'info', 16)}<span class="retestGlyph">${I('refresh', 13)}</span></span><small class="age">${h(ageText(r.checked_at))}</small>`,
+      `<span class="timingMain">${label}${I(r.state === 'timeout' ? 'clock' : tone === 'warm' ? 'shield' : 'info', 16)}</span><small class="age">${h(ageText(r.checked_at))}</small>`,
       `timing timingButton ${tone}-ink`,
       `type="button" aria-label="重测 ${h(t.name)}" title="点击重测"`,
     );
