@@ -1,0 +1,11 @@
+:where(.sourceLedger,.delUi,#flow) .mark{width:41px;height:41px;display:grid;place-items:center;flex:none;border-radius:13px}
+:where(.sourceLedger,.delUi,#flow) .mark svg{width:57%;height:57%}
+.rt-from{color:var(--sub);font-size:12.5px;line-height:1.1;font-weight:420;border-left:1px solid #d9e0eb;padding-left:9px;margin-left:2px}
+.rt-switch{padding:3px;border:none;width:37px;height:22px;background:#c8d1df;border-radius:16px;flex:none;display:flex;justify-content:flex-start}
+.rt-switch span{width:16px;height:16px;border-radius:100%;background:white;box-shadow:0 1.5px 2.5px #17233b24}
+.rt-switch[aria-checked=true]{background:var(--p,var(--blue))}
+.rt-switch[aria-checked=true] span{margin-left:auto}
+.rt-switch:hover{outline:3px solid #eff4ff}
+.rt-switch{position:relative}
+.rt-switch:before{content:"";position:absolute;inset:-8px -3px}
+.rt-from{max-width:38%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}

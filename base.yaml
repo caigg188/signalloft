@@ -1,0 +1,54 @@
+mode: rule
+log-level: info
+unified-delay: true
+tcp-concurrent: true
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  use-hosts: true
+  use-system-hosts: false
+  respect-rules: true
+
+  # 引导解析只用带有效 IP 证书的 DoH。节点地址需在代理可用之前解析。
+  default-nameserver:
+    - https://223.5.5.5/dns-query
+    - https://223.6.6.6/dns-query
+  proxy-server-nameserver: &domestic
+    - https://doh.pub/dns-query
+    - https://dns.alidns.com/dns-query
+  direct-nameserver: *domestic
+  direct-nameserver-follow-policy: true
+
+  # 即使手动将「节点选择」切到 DIRECT，境外 DNS 也只走代理。
+  # 不设 fallback，避免同一域名并发送往境内外解析器。
+  nameserver: &overseas
+    - "https://1.1.1.1/dns-query#⚡ 自动选择"
+    - "https://1.0.0.1/dns-query#⚡ 自动选择"
+  nameserver-policy:
+    "geosite:private": ["system://"]
+    # 诊断域名可能同时匹配 cn，观察境外解析器时优先使用境外策略。
+    "whoami.akamai.net": *overseas
+    "geosite:category-stun": *overseas
+    "+.googleapis.cn,+.amazon.cn,+.amazonaws.com.cn": *domestic
+    "geosite:category-ai-cn": *domestic
+    # 与 rules.yaml 顺序一致。部分国际版 AI 域名同时属于 cn。
+    "rule-set:ai-openai,ai-claude,ai-gemini,ai-copilot": *overseas
+    "geosite:category-ai-!cn,category-ai-chat-!cn,google,youtube,microsoft-dev": *overseas
+    "geosite:cn": *domestic
+
+  # 仅为本机服务、校时、联网检测和游戏保留必要的真实地址。
+  fake-ip-filter-mode: blacklist
+  fake-ip-filter:
+    - "geosite:private"
+    - "time.*.com"
+    - "ntp.*.com"
+    - "+.market.xiaomi.com"
+    - "localhost.ptlogin2.qq.com"
+    - "lens.l.google.com"
+    - "*.srv.nintendo.net"
+    - "xbox.*.*.microsoft.com"
+    - "*.*.xboxlive.com"
+    - "+.msftncsi.com"
+    - "+.msftconnecttest.com"

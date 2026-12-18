@@ -1,0 +1,306 @@
+/* The document owns scrolling. Keep column headings visible as the entire page moves. */
+.nodeReview .nodeTable table{table-layout:fixed;border-collapse:separate;border-spacing:0}
+.nodeReview .nodeTable th{box-shadow:inset 0 -1px var(--line);z-index:3}
+.nodeReview .nodeTable th:first-child{width:52px}
+.nodeReview .nodeTable th:nth-child(2){width:19%}
+.nodeReview .nodeTable th:nth-child(3){width:18%}
+.nodeReview .infoTable th:nth-child(4){width:10%}
+.nodeReview .infoTable th:nth-child(5){width:6%}
+.nodeReview .infoTable th:nth-child(6){width:7%}
+.nodeReview .infoTable th:nth-child(7){width:12%}
+.nodeReview .infoTable th:nth-child(8){width:9%}
+.nodeReview .infoTable th:nth-child(9){width:7.5%}
+.nodeReview .svcTable th:nth-child(3){width:14%}
+.nodeReview .svcTable th:nth-child(4){width:6%}
+.nodeReview .svcTable th:nth-child(5){width:7%}
+.nodeReview .svcTable th:last-child{width:9%}
+.nodeReview .svcTable th:has(.ipProduct){padding-inline:2px}
+.nodeReview .svcTable th .ipProduct{flex-direction:column;gap:4px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:11.5px}
+.nodeReview .nodeTable td{white-space:normal;overflow-wrap:anywhere}
+.nodeReview .nodeTable tr+tr td{border-top:1px solid var(--line2)}
+.nodeReview .nodeTable tr[data-id]{cursor:pointer}
+.nodeReview .nodeTable tr.inUse{background:#f2f3ff;box-shadow:inset 3px 0 #6458ec}
+.nodeReview .nodeTable tr.inUse td{border-color:#e1e4fa}
+.nodeReview .nodeTable tr.inUse:is(:hover,:focus-within){background:#eaeaff}
+.nodeReview .nodeTable .addrCell{flex-wrap:wrap;gap:4px}
+.nodeReview .nodeTable .mono{min-width:0;overflow-wrap:anywhere}
+.nodeReview .nodeTable .ipOrg{max-width:100%;white-space:nowrap}
+.nodeReview .nodeTable .nname{width:100%;max-width:none;gap:8px}
+.nodeReview .nodeTable .nname>span{min-width:0;max-width:100%;flex:1}
+.nodeReview .nodeTable .nname small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.nodeLabel,.sceneLabel,.nodeHint{display:flex;align-items:center;gap:6px}
+.nodeLabel b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:640}
+.sceneLabel,#activeNodes b,.nodeServices h3 small{
+  background:#e7e8ff;color:#4840ca;font-weight:570;font-size:11.5px;
+  padding:2px 6px;border-radius:6px;line-height:16px;flex:none;gap:3px;
+}
+.sceneLabel svg,#activeNodes svg{stroke-width:2}
+#activeNodes{font-weight:600;color:#4840ca;gap:6px}
+#activeNodes b{font-size:12px}
+#activeNodes[aria-pressed=true]{background:#e7e8ff;border-radius:5px;box-shadow:0 0 0 4px #e7e8ff}
+#activeNodes:not([hidden])+.nodeHint{border-left:1px solid var(--line);padding-left:14px;margin-left:8px}
+.nodeHint{flex-wrap:wrap}
+.nodeFilters,.svcName,#filterTotal:empty{display:none}
+.nodeOptions{display:contents}
+.nodeReset{min-height:36px;padding:0 6px;border-radius:8px;gap:5px}
+.nodeReset:disabled{color:var(--sub);opacity:.68}
+.nodeReset:enabled:hover{background:var(--pale)}
+.nodeViewControls{display:flex;align-items:center;gap:inherit;margin-left:auto}
+.nodeTop{
+  position:fixed;z-index:4;bottom:max(24px,env(safe-area-inset-bottom));right:14px;border-radius:50%;
+  background:white;box-shadow:0 4px 16px #2336701f;border:1px solid var(--line);width:38px;height:38px;color:var(--p);
+}
+.nodeTop svg{transform:rotate(90deg)}
+
+/* Node detail shares score bands, badges and service states with the IP report. */
+dialog.nodeDetail{width:min(928px,94vw);max-height:94dvh;max-width:100%;padding:0;overflow:hidden;border:0}
+.nodeDetail[open]{display:flex;flex-direction:column}
+.nodeDetail::backdrop{background:#161c3b50;backdrop-filter:blur(2.5px)}
+.nodeHead,.nodeTitle>div,.nodeNav,.nodeFooter,.nodeFooter small,.nodeMetric,.nodeProbe,.nodeCategories,
+.nodeFacts .kv>div,.nodeServices h3{display:flex;align-items:center}
+.nodeHead{padding:23px 26px 19px;gap:14px}
+.nodeHead .flag{width:41px;height:28px;flex:none;border-radius:4px}
+.nodeTitle{flex:1;min-width:0}
+.nodeTitle>div{gap:6px 12px;flex-wrap:wrap}
+.nodeTitle h2{font-size:22px;letter-spacing:-.55px;line-height:1.35;outline:0}
+.nodeTitle h2,.nodeTitle>small{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nodeTitle .sceneLabel{background:#eeedff;white-space:normal;max-width:100%;font-size:12px;padding:3px 8px}
+.nodeTitle>small{font-size:13px;margin-top:4px}
+.nodeNav{gap:5px;flex:none}
+.nodeNav small{margin-right:5px;font-size:13px}
+.nodeNav .iconlink{width:31px;height:31px;margin:0;border:1px solid var(--line);border-radius:8px}
+.nodeNav .iconlink:last-child{border:0;margin-left:9px}
+.nodeNav .iconlink:last-child svg{width:20px;height:20px}
+.nodeBody{padding:0 26px 23px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0}
+.nodeMetrics{
+  display:grid;grid-template-columns:1fr 1fr .86fr 1fr;align-items:center;padding:17px 0;
+  background:#f7f8fd;border:1px solid #e6e9f4;border-radius:14px;
+}
+.nodeMetrics>div{min-height:48px;min-width:0;display:flex;align-items:center;justify-content:center;gap:12px;padding-inline:8px}
+.nodeMetrics>div+div{border-left:1px solid #dde2ee}
+.nodeMetrics>div:nth-child(n+3){flex-direction:column;gap:4px}
+.nodeMetrics .riskSignal{font-size:14px;font-weight:570;min-height:24px}
+.nodeMetric small{display:block;margin-top:3px}
+.nodeMetric .ipScore{width:54px;height:54px;flex:none}
+.nodeMetric svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#e3e8f3;stroke-width:4.5}
+.nodeMetric circle+circle{stroke:currentColor;stroke-linecap:round}
+.nodeMetrics .latencyTest{height:26px;min-width:0;margin:0;gap:5px}
+.nodeMetrics .latencyTest>svg{display:none}
+.nodeMetrics .ms{font-size:19px;font-weight:650}
+.nodeMetrics .ms small{font-size:13px}
+.nodeColumns{display:grid;grid-template-columns:36% minmax(0,1fr);gap:24px;margin-top:23px}
+.nodeFacts{border-right:1px solid var(--line2);padding-right:22px}
+.nodeColumns h3{font-size:16px;font-weight:665;gap:7px}
+.nodeColumns .between{min-height:29px;margin-bottom:9px}
+.nodeFacts .kv{min-height:33px;font-size:13px;padding-block:4px;gap:6px}
+.nodeFacts .kv+.kv{border:0}
+.nodeFacts .kv>div{justify-content:flex-end;min-width:0;gap:6px;color:var(--ink2)}
+.nodeFacts .kv>div>span{min-width:0}
+.nodeFacts .mono{overflow-wrap:anywhere}
+.nodeFacts .kv .iconlink{width:20px;height:22px;margin:0}
+.nodeFacts .kv .flag{width:20px;height:13px}
+.nodeFacts .kv small{display:block;font-size:12px;line-height:1.4;padding-block:2px;text-wrap:balance}
+.nodeFacts .typeStack{flex-flow:row wrap;justify-content:flex-end;align-items:center}
+.nodeFacts .between:nth-child(n+2){border-top:1px solid var(--line2);margin-top:17px;padding-top:16px}
+.nodeProbe{gap:7px;font-size:12.5px;min-height:36px}
+.nodeProbe b{font-weight:555}
+.nodeProbe b+span{margin-left:auto}
+.nodeProbe .ms{font-size:12.5px;color:var(--sub)}
+.nodeProbe .chip{font-size:11.5px}
+.nodeServices .between{flex-wrap:wrap;gap:5px}
+.nodeServices h3 small{background:#f1f3f9;color:var(--sub)}
+.nodeCategories{gap:3px}
+.nodeCategories button{font-size:12px;font-weight:510;padding:4px 8px;border-radius:6px;color:var(--sub)}
+.nodeCategories button:is([aria-pressed=true],:hover){background:#eeefff;color:#4840ca;font-weight:610}
+.nodeServiceGrid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px;
+  grid-auto-flow:column;grid-template-rows:repeat(var(--rows),auto);
+}
+.nodeService{min-width:0;min-height:37px;gap:6px;justify-content:space-between;border-bottom:1px solid var(--line2)}
+.nodeService:hover{background:#f6f7ff}
+.nodeService .ipProduct{font-size:13px;gap:8px;white-space:normal;text-align:left;line-height:1.22}
+.nodeService .verdict{font-size:12px;gap:4px}
+.nodeNoReport{display:grid;align-content:center;justify-items:center;gap:12px;text-align:center;padding:28px 12px;color:var(--sub);font-size:13px}
+.nodeNoReport h3{color:var(--ink)}
+.nodeNoReport>svg{color:var(--p)}
+.nodeFooter{flex:none;gap:11px;justify-content:flex-end;border-top:1px solid var(--line2);padding:15px 26px 17px}
+.nodeFooter small{margin-right:auto;gap:6px;font-size:12px}
+.nodeFooter .btn{width:auto;margin:0;height:38px}
+
+
+@media(min-width:761px) and (max-width:1250px){
+  .nodeReview .ipList .toolbar .input{flex:1 1 160px;max-width:230px}
+  .nodeReview .nodeTable th:first-child{width:41px}
+  .nodeReview .nodeTable th:nth-child(2){width:20%}
+  .nodeReview .svcTable th:nth-child(2){width:22%}
+  .nodeReview .svcTable th .ipProduct{font-size:11px}
+  .nodeReview .svcTable tr>:last-child>.iconlink{display:none}
+  .nodeReview .nodeTable .nname small{font-size:11px;max-width:none}
+  .nodeReview .nodeTable .nodeLabel{flex-wrap:wrap;gap:3px}
+  .nodeReview .nodeTable .sceneLabel{font-size:10.5px;line-height:15px;padding:1px 4px}
+  .nodeReview .nodeTable .ipKind .chip{white-space:normal;font-size:11px}
+  .nodeReview .nodeTable .latencyTest{width:100%;margin:0;padding:0;justify-content:flex-start}
+  .nodeReview .nodeTable .latencyTest>svg{display:none}
+  .nodeReview .nodeTable .naScore{font-size:11px}
+  .nodeReview .nodeTable .ipRow{font-size:12px}
+  .nodeReview .nodeTable .ipRow svg{display:none}
+}
+@media(min-width:761px) and (max-width:1040px){
+  .nodeReview .nodeTable .nname>.flag,.nodeReview .nodeTable .latency>svg{display:none}
+  .nodeReview .ipList .infoTable th{white-space:normal;font-size:12px}
+  .nodeReview .infoTable th:nth-child(6){width:8%}
+  .nodeReview .infoTable th:nth-child(7){width:11%}
+  .nodeReview .nodeTable .svcTable th{font-size:11px;white-space:normal}
+  .nodeReview .nodeTable th:nth-child(2){width:18%}
+  .nodeReview .nodeTable .latencyTest .chip{margin:0;padding-inline:3px;gap:3px}
+  .nodeReview .nodeTable .latencyTest small{gap:3px;font-size:11px}
+  .nodeReview .nodeTable .svcTable tr>:last-child{padding-right:6px}
+  .nodeReview .nodeTable .svcTable tr>:first-child{padding-left:10px}
+  .nodeReview .nodeTable .svcTable tr>*{padding-inline:3px}
+  .nodeReview .nodeTable .ipRow{font-size:11px}
+}
+@media(max-width:960px){
+  .nodeHead,.nodeBody,.nodeFooter{padding-inline:17px}
+  .nodeColumns{gap:15px;grid-template-columns:38% minmax(0,1fr)}
+  .nodeFacts{padding-right:14px}
+  .nodeServiceGrid{column-gap:15px}
+  .nodeService .ipProduct,.nodeProbe,.nodeProbe .ms{font-size:12px;gap:5px}
+  .nodeProbe{gap:4px}
+  .nodeService .verdict{font-size:11px}
+  .nodeProbe .chip{padding-inline:5px;font-size:11px}
+  .nodeCategories button{padding-inline:6px}
+}
+@media(max-width:760px){
+  .nodeReview .ipList .toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+  .nodeViewControls{display:contents}
+  .nodeReset{grid-column:3;grid-row:1;padding:0 2px;font-size:12px;gap:4px}
+  .nodeReview .ipList .toolbar .input{width:100%;min-width:0}
+  .nodeReview .toolbar .nodeFilters{display:inline-flex;justify-self:end;padding:0 10px;gap:5px;font-size:12px}
+  .nodeOptions{display:none;grid-column:1/-1;grid-template-columns:1fr 1fr;gap:8px}
+  .nodeFilters[aria-expanded=true]{color:var(--p);border-color:#a6b0f2}
+  .nodeFilters[aria-expanded=true]+.nodeOptions{display:grid}
+  .nodeReview .ipList .toolbar .seg{justify-self:start}
+  .nodeReview .ipList .toolbar .seg button{padding-inline:10px}
+  .nodeReview .ipList .toolbar .nodeOptions .pick{width:100%}
+  .nodeReview .ipList .toolbar .pick:has([data-pick=sort]){grid-column:2/-1;justify-self:end;width:110px}
+  .nodeReview .ipList .toolbar select{font-size:12px;padding:0 20px 0 10px}
+  .nodeReview .ipList .ipLegend{gap:7px}
+  .nodeReview .ipList .ipLegend .link{font-size:12px}
+  .nodeReview .ipLegend .ipFlex:last-child{margin-left:auto;gap:8px}
+  .nodeReview .nodeHint{display:none}
+  /* Both mobile views reflow the same cells. Keep names, actions and scores in their own tracks. */
+  .nodeReview .nodeTable table,.nodeReview .nodeTable tbody{display:block;width:100%}
+  .nodeReview .nodeTable thead{display:none}
+  .nodeReview .nodeTable tr[data-id]{display:grid;align-items:center;gap:7px;padding:13px 12px;border-top:1px solid var(--line)}
+  .nodeReview .nodeTable .scrollnodes tr[data-id]>td{
+    display:block;min-width:0;height:auto;min-height:0;white-space:normal;
+    padding:0;border:0;background:transparent;
+  }
+  .nodeReview .nodeTable td:first-child{grid-area:box;align-self:start;margin-top:3px}
+  .nodeReview .nodeTable td:nth-child(2){grid-area:name}
+  .nodeReview .nodeTable td:nth-child(3){grid-area:address}
+  .nodeReview .nodeTable td:last-child{grid-area:action;justify-self:end}
+  .nodeReview .nodeTable .qCell{grid-area:quality;justify-self:end}
+  .nodeReview .nodeTable .aiCell{grid-area:fit;justify-self:end}
+  .nodeReview .nodeTable :is(.qCell,.aiCell):before{font-size:11px;color:var(--sub);margin-right:4px}
+  .nodeReview .nodeTable .qCell:before{content:"纯净度"}
+  .nodeReview .nodeTable .aiCell:before{content:"AI"}
+  .nodeReview .nodeTable .nname small{font-size:11px}
+  .nodeReview .nodeTable .scrollnodes table tr[data-id]>td:first-child{width:auto}
+  .nodeReview .nodeTable .nname .flag{flex-shrink:0}
+  .nodeLabel{gap:5px}
+  .nodeLabel b{font-size:13.5px}
+  .sceneLabel{font-size:10.5px;line-height:15px;padding:1px 4px;gap:2px}
+  .nodeLabel .sceneLabel svg{width:12px}
+  .nodeReview .ipList .infoTable tr[data-id]{
+    grid-template-columns:18px minmax(0,1fr) minmax(61px,auto) 68px;
+    grid-template-areas:"box name name latency" ". address address action" ". property quality fit" ". risk risk date";
+  }
+  .nodeReview .infoTable .ipKind{grid-area:property}
+  .nodeReview .infoTable .typeStack{flex-flow:row wrap;align-items:center}
+  .nodeReview .infoTable .scanDate{grid-area:date;justify-self:end;white-space:nowrap}
+  .nodeReview .infoTable .whenBlock{display:flex;gap:4px}
+  .nodeReview .infoTable td:nth-child(7){grid-area:risk}
+  .nodeReview .infoTable .riskSignal{font-size:11px;white-space:normal}
+  .nodeReview .infoTable .latencyCell{grid-area:latency}
+  .nodeReview .infoTable .latencyTest{justify-content:flex-end;width:100%;min-width:0;height:44px;margin:-8px 0;padding:0;outline-offset:-2px}
+  .nodeReview .infoTable .latencyTest .chip{font-size:11px;margin:0;padding-inline:5px;gap:4px}
+  .nodeReview .infoTable .latencyTest small{gap:5px}
+  .nodeReview .infoTable .latencyTest .ms{white-space:nowrap}
+  .nodeReview .infoTable .ipScore{font-size:15px}
+  .nodeReview .infoTable .naScore{font-size:11px}
+  .nodeReview .infoTable .ipOrg{white-space:nowrap}
+  .nodeReview .infoTable .riskSignal svg,.nodeReview .infoTable .latencyTest>svg,
+  .nodeReview .nodeTable .ipRow svg,.nodeReview .infoTable .ipScore>i{display:none}
+  .nodeReview .nodeTable .ipRow{font-size:12px;margin-left:auto;min-height:32px}
+  .nodeReview .svcTable tr[data-id]{
+    grid-template-columns:18px repeat(3,minmax(0,1fr));
+    grid-template-areas:"box name name action" ". address quality fit";
+  }
+  .nodeReview .svcTable .addrCell .mono{font-size:10.5px}
+  .nodeReview .svcTable .ipScore{font-size:14px}
+  .nodeReview .svcTable .naScore{font-size:11px}
+  .nodeReview .svcTable .svcResult:nth-child(3n){grid-column:2}
+  .nodeReview .nodeTable .scrollnodes .svcTable tr[data-id]>td.svcResult{
+    display:flex;align-items:center;justify-content:space-between;gap:2px;min-height:29px;
+  }
+  .svcName{display:block;min-width:0}
+  .svcName .ipProduct{font-size:10.5px;line-height:1.2;gap:4px;text-align:left;overflow-wrap:anywhere}
+  .nodeReview .svcResult button{padding:5px 0;flex:none}
+  .nodeReview .svcResult .symbol{height:16px;width:16px}
+  .nodeReview .svcResult .symbol svg{width:14px;height:14px}
+  .nodeTop{right:9px;bottom:max(14px,env(safe-area-inset-bottom))}
+
+  dialog.nodeDetail{width:min(100%,550px);max-height:96dvh;margin:auto auto 0;border-radius:20px 20px 0 0}
+  .nodeHead{padding:18px 16px 15px;align-items:flex-start;gap:10px}
+  .nodeHead .flag{width:30px;height:20px;margin-top:3px}
+  .nodeTitle>div{gap:6px}
+  .nodeTitle h2{font-size:19px;line-height:26px}
+  .nodeTitle>small{font-size:11.5px}
+  .nodeTitle .sceneLabel{font-size:11px;padding:2px 6px}
+  .nodeNav{gap:4px}
+  .nodeNav small{display:none}
+  .nodeNav .iconlink:last-child{margin-left:0}
+  .nodeBody{padding:0 16px 18px}
+  .nodeMetrics{grid-template-columns:repeat(2,1fr);gap:12px 0;padding:11px 0}
+  .nodeMetrics>div{min-height:36px;gap:7px}
+  .nodeMetrics>div:nth-child(3){border:0}
+  .nodeMetric .ipScore{width:44px;height:44px;font-size:14px}
+  .nodeMetric b{font-size:13px}
+  .nodeMetrics small{font-size:11.5px}
+  .nodeMetrics .ms{font-size:16px}
+  .nodeMetrics .riskSignal{font-size:12px}
+  .nodeColumns{grid-template-columns:100%;gap:20px;margin-top:18px}
+  .nodeFacts{grid-row:2;border:0;border-top:1px solid var(--line2);padding:15px 0 0}
+  .nodeColumns h3{font-size:15px}
+  .nodeService{min-height:42px;gap:5px}
+  .nodeService .verdict svg{display:none}
+  .nodeService .ipProduct{overflow-wrap:anywhere}
+  .nodeFooter{padding:12px 16px max(16px,env(safe-area-inset-bottom));gap:10px}
+  .nodeFooter small{display:none}
+  .nodeFooter .btn{flex:1;height:40px;padding-inline:8px;font-size:13px}
+}
+@media(max-width:430px){
+  .nodeReview .nodeTable .infoTable .typeStack svg{display:none}
+  .nodeReview .nodeTable .svcName .serviceMark{display:none}
+  .nodeReview .nodeTable .svcName .ipProduct{font-size:11px}
+  .nodeServiceGrid{column-gap:12px}
+  .nodeService .ipProduct{font-size:11.5px}
+  .nodeService .verdict{font-size:10.5px}
+}
+@media(max-width:370px){
+  .nodeReset svg{display:none}
+  .nodeReview .nodeTable .toolbar .seg button{font-size:11px;padding-inline:8px}
+  .nodeReview .nodeTable tr[data-id]{padding-inline:9px;gap:6px}
+  .nodeReview .nodeTable .inUse .nodeLabel{flex-wrap:wrap;gap:3px}
+  .nodeReview .nodeTable .inUse .nname small{display:none}
+  .nodeReview .nodeTable .ipKind .typeStack{gap:2px}
+  .nodeReview .nodeTable .ipKind .typeStack .chip{padding-inline:4px}
+  .nodeReview .ipList .infoTable tr[data-id]{grid-template-columns:17px minmax(0,1fr) 69px 62px}
+  .nodeLabel .sceneLabel svg{display:none}
+  .nodeCategories button{font-size:11px;padding-inline:5px}
+  .nodeBody{padding-inline:12px}
+  .nodeService .ipProduct{font-size:11px;gap:4px}
+  .nodeService .verdict{font-size:10px}
+  .nodeServiceGrid{column-gap:10px}
+}

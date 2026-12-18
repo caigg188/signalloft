@@ -1,0 +1,325 @@
+/* Shared IP report surfaces */
+:is(.ipPage,.ipDrawerBody,.inlineBody){--human:#07965d;--bot:#ee592e}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .mode{padding:4px;background:#e9eef6;border-radius:11px;gap:3px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .mode button{font-size:13.5px;min-height:33px;border-radius:8px;padding:0 13px;color:#51627c;font-weight:490}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .mode .on{background:white;color:var(--p);box-shadow:0 1px 5px #27386217;font-weight:625}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .reportForm{gap:12px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .qfield{background:white;height:41px;border:1px solid #d9e1ee;border-radius:10px;font-size:13px;justify-content:space-between;padding:0 14px;color:var(--ink2)}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .qfield{min-width:246px;position:relative;gap:10px;font-size:13.5px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .qfield span{margin-right:auto}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .qfield .flag{width:21px;height:14px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .qfield svg:not(.flag){color:#76859b}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .qfield input{outline:none;min-width:0;flex:1}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .qfield:focus-within{outline:2px solid #9ab7fc}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .qfield input{width:190px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .reportForm .btn{height:41px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .qfield.read{background:#fff9;color:#536985}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .rgrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:17px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .overview{position:relative;isolation:isolate;overflow:hidden;padding:23px 27px;background:linear-gradient(112deg,#fff 29%,#edf4ff 100%);border-color:#d8e4f7}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .geoplot{position:absolute;right:0;top:-3%;width:59%;height:85%;z-index:-1;mask-image:linear-gradient(to right,transparent,black 30%),linear-gradient(to bottom,black 70%,transparent);mask-composite:intersect}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .overview .rlabel{font-size:14px;font-weight:585;color:#324c6a}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .address{display:flex;align-items:center;gap:10px;font-size:37px;line-height:1.2;font-weight:690;letter-spacing:-1.25px;margin:9px 0 8px;width:fit-content;max-width:100%;overflow-wrap:anywhere}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .address button{color:#6e84a6}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .address button:hover{color:var(--p)}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .v6{font-size:23px;letter-spacing:-.4px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .ipTrace{font-size:13px;color:var(--sub);gap:8px;flex-wrap:wrap}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .ipTrace .yes{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:#087e62;font-weight:530}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .separator{height:13px;width:1px;background:#cdd8eb;margin:0 5px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .identity{margin-top:24px;border-top:1px solid #dce5f2;padding-top:17px;display:grid;grid-template-columns:.86fr 1.2fr 1.05fr;gap:12px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .fkey{font-size:12.5px;color:var(--sub);margin-bottom:4px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .fval{font-size:15.5px;font-weight:610;line-height:1.38;overflow-wrap:anywhere}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .fval.mono{font-size:14.5px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .radar{display:flex;flex-direction:column;justify-content:space-between;padding:21px 24px 18px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .sourcename,:where(.ipPage,.ipDrawerBody,.inlineBody) .srcfoot,:where(.ipPage,.ipDrawerBody,.inlineBody) .datafoot{font-size:12px;font-weight:460;color:#6c7e99}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .donut{width:133px;height:133px;flex-shrink:0}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .donut text{font-family:inherit;font-weight:580}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .trafficBody{display:flex;align-items:center;justify-content:space-evenly;padding:8px 0;gap:8%}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .trafficNumbers{width:49%;max-width:253px;display:grid;gap:6px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .pct{font-size:22px;letter-spacing:-.55px;font-weight:655;color:var(--ink)}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .pct::after{content:'%';font-size:.68em;font-weight:550;margin-left:2px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .trafficNumbers>div+div{border-top:1px solid var(--line2);padding-top:6px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .legend{display:inline-flex;align-items:center;gap:8px;color:#455979;font-size:13.5px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .legend .dot,:where(.ipPage,.ipDrawerBody,.inlineBody) .sourceItem>.dot{width:9px;height:9px;border-radius:3px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:20px 0;margin:17px 0}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .metricCell{display:flex;gap:14px;align-items:flex-start;padding:0 25px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .metricCell+.metricCell{border-left:1px solid var(--line)}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .metricCell .ico{width:37px;height:37px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .metricCell .main{font-size:21px;font-weight:660;line-height:1.35;letter-spacing:-.6px;margin:4px 0}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .metricCell .main em{font-size:14px;font-weight:530;margin-left:5px;letter-spacing:0}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .metricCell .main.warn,:where(.ipPage,.ipDrawerBody,.inlineBody) .warn{color:#ad600d}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .metricCell small{display:block}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .metricCell .fkey{font-size:13.5px;font-weight:510;margin:0}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .compare{padding:0;overflow:hidden}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .paneltitle{padding:18px 24px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .flat,:where(.ipPage,.ipDrawerBody,.inlineBody) .toggle{border-radius:7px;color:var(--sub);font-size:13px;gap:7px;font-weight:500;padding:4px 6px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .toggle .track{width:27px;border-radius:10px;height:16px;background:#ced7e5;padding:2px;transition:background .15s}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .track::before{content:'';display:block;width:12px;height:12px;background:white;box-shadow:0 1px 2px #17233b26;border-radius:50%;transition:transform .18s}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .toggle[aria-pressed=true] .track{background:var(--p)}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .toggle[aria-pressed=true] .track::before{transform:translateX(11px)}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .compare table{font-size:13.5px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .compare th,:where(.ipPage,.ipDrawerBody,.inlineBody) .compare td{padding:7px 20px;height:46px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .compare th{height:38px;color:#617394;font-weight:500;font-size:12.5px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .compare tr>:first-child{padding-left:25px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .compare tr>:last-child{padding-right:24px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .compare .cellname,:where(.ipPage,.ipDrawerBody,.inlineBody) .sourceItem strong{font-weight:590;color:#20334d}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .mark{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#556985}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .mark svg{color:#06997b}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .mark.hot{color:#a7560c;font-weight:580}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .mark.hot svg{color:#d98825}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .compcol{background:#fffaf1}
+:where(.ipPage,.ipDrawerBody,.inlineBody) th.compcol{background:#fff2dc;color:#975213}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .missing{color:#9aa8be}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .retry{color:var(--p);font-size:12.5px;font-weight:550;gap:5px}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .datafoot,:where(.ipPage,.ipDrawerBody,.inlineBody) .srcfoot{gap:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+:where(.ipPage,.ipDrawerBody,.inlineBody) .datafoot{border-top:1px solid var(--line);padding:14px 24px}
+.inlineBody{padding:20px 25px 17px;border:1px solid #d5e4fb;border-width:0 0 1px 3px;background:linear-gradient(106deg,#f7faff,#fff);border-left-color:#2455e6}
+.inlineFacts{display:grid;grid-template-columns:1.22fr 1.27fr 1.01fr .93fr 1.03fr;gap:19px}
+.inlineFacts>div+div{padding-left:22px;border-left:1px solid #e0e8f1}
+.inlineFacts strong{display:block;font-size:16px;font-weight:610;margin:6px 0 3px;letter-spacing:-.19px}
+.inlineFacts .legend{font-size:12.5px;color:#617592}
+.inlineFacts small{font-size:12px}
+.inlineFacts .hbar{height:7px;margin:9px 0 6px}
+.inlineBody .detailBottom{margin-top:18px;border-top:1px solid #e6edf7;padding-top:13px}
+.inlineBody .detailBottom small{font-size:12.5px}
+.inlineBody .detailBottom .btn{height:33px;font-size:13px;border-radius:8px}
+#ipResults,.ipDrawerBody{container-type:inline-size}
+.ipFlex,.ipTrace,.reportForm,.reportForm .mode,.qfield,.paneltitle,.rlabel,.ipDrawerBar,.cellname,.ipSources summary,.ipMobile summary,.ipFailed,.ipNotice,.ipPending{display:flex;align-items:center;gap:10px}
+.ipFlex,.ipNotice,.ipTrace,.paneltitle,.ipPending{flex-wrap:wrap}
+.ipFlex,.ipTrace,.ipNotice,.ipPending,.ipIntro,.ipDrawerBar,.sourceItem,.ipFacts,.metricCell,.inlineFacts{overflow-wrap:anywhere}
+.ipPage .pageTitle{flex-wrap:wrap}
+.reportForm .mode{gap:3px}
+#ipPicker{position:relative;min-width:0}
+#ipPicker summary,.ipMobile summary,.ipSources summary{list-style:none}
+#ipPicker summary::-webkit-details-marker,.ipMobile summary::-webkit-details-marker,.ipSources summary::-webkit-details-marker{display:none}
+.ipPage .qfield{width:clamp(250px,22vw,336px);min-width:0}
+.qfield span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ipMenu{position:absolute;z-index:4;right:0;top:48px;width:min(395px,87vw);padding:10px;background:white;border:1px solid var(--line);box-shadow:0 12px 42px #1629401c;border-radius:14px}
+#ipSearch{width:100%;border:1px solid var(--line);padding:9px;border-radius:8px;margin-bottom:7px}
+#ipOptions{max-height:min(44vh,360px);overflow:auto;overscroll-behavior:contain}
+#ipOptions button{display:flex;justify-content:flex-start;width:100%;padding:10px;text-align:left;white-space:normal;overflow-wrap:anywhere;border-radius:7px}
+#ipOptions button:hover,#ipOptions button[aria-pressed=true],.ipPage button.flat:hover,.ipPage button.toggle:hover{background:var(--pale);color:var(--p)}
+#ipHistory:not(:empty){margin-bottom:15px}
+.ipIntro,.ipBlank{text-align:center;display:grid;justify-items:center;gap:12px;padding:42px 16px}
+.ipIntro>svg{width:min(300px,100%)}
+.ipIntro p{max-width:580px;color:var(--ink2);line-height:1.85}
+.ipIntro small{padding-top:20px;border-top:1px solid var(--line2);margin:17px auto 0;max-width:760px;line-height:1.8}
+.ipPending,.ipNotice{margin:0 0 14px;padding:12px 15px;border-radius:11px;background:#eaf1ff;color:#2853ba}
+.ipNotice{background:#fff5e4;color:#985712}
+.ipBlank :is(.ipNotice,.ipPending){margin:0}
+.ipNotice .btn{max-width:100%;white-space:normal}
+.ipTrace .yes,.ipTrace .warn{display:inline-flex;gap:4px;align-items:center}
+.ipTrace .warn,.inlineBody .warn{color:#a7590a}
+.paneltitle,.ipDrawerBar{justify-content:space-between}
+.rlabel{min-height:23px;overflow-wrap:anywhere;flex-wrap:wrap;row-gap:4px}
+.geoVotes{font-size:12px;font-weight:500;background:#ffffffb3;border-radius:5px;padding:2px 5px}
+.ipFindings{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:17px 24px 0;border-top:1px solid var(--line2);padding-top:15px;overflow-wrap:anywhere;font-size:13.5px;color:var(--ink2)}
+.ipFindings .ipFlex{min-height:24px;gap:5px 10px}
+.ipFindings .sourceScores{display:flex;gap:1px 12px;flex-wrap:wrap}
+.sourceScores span{white-space:nowrap}
+.ipFindings b{color:var(--ink);font-weight:610}
+.ipFindings small{display:block;margin-top:4px;line-height:1.55;font-size:12px}
+.overview .flag{border:1px solid #15284410}
+.radar .srcfoot{margin:0}
+.metricCell>*{min-width:0}
+.compare .compcol,.ipFacts .compcol{background:#fff8ea}
+.compare th.compcol{background:#fff0d4;color:#965408}
+.compare .tableWrap{overflow:auto}
+.compare .datafoot{justify-content:space-between}
+.compare table td:not(:first-child){white-space:normal;overflow-wrap:anywhere}
+.compare table td:nth-child(3){max-width:155px}
+.compare table th,.compare table td:last-child{white-space:nowrap}
+.ipPage .compare :is(th,td){padding-inline:13px}
+.compare table td:first-child{white-space:nowrap}
+.compare table td:nth-child(2){max-width:165px}
+.compare .mark{white-space:nowrap}
+.ipMobile{display:none}
+.ipSources{margin-top:15px;padding:16px 24px}
+.ipSources summary{font-size:15px;font-weight:590}
+.ipSources summary small{margin-left:auto}
+.ipSources[open] summary,.ipMobile details[open] summary{margin-bottom:12px}
+.ipSources[open] summary svg,.ipMobile details[open] summary>svg{transform:rotate(180deg)}
+.sourceItem{padding:15px 0;border-top:1px solid var(--line2)}
+.sourceItem p,.sourceItem .ipFlex,.ipSources>.ipFlex{font-size:13px;color:var(--sub);margin:7px 0}
+.sourceItem .between,.ipFailed{flex-wrap:wrap}
+.sourceItem .mark{gap:1px}
+.credits{display:flex;flex-wrap:wrap;gap:5px 20px;justify-content:space-between;font-size:11px;color:var(--sub);padding:16px 3px 0}
+.credits a{color:var(--p);display:inline}
+
+/* The node table has its own scroll position. A native modal keeps focus in the report. */
+#ipDrawer{margin:0 0 0 auto;padding:0;border:0;border-radius:19px 0 0 19px;background:var(--surface);width:min(790px,94vw);max-width:100%;height:100dvh;max-height:100dvh;overscroll-behavior:contain}
+#ipDrawer::backdrop{background:#1328474d;backdrop-filter:blur(1px)}
+#ipDrawer .btn{width:auto;margin:0}
+.ipDrawerBar{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid var(--line);padding:18px 22px}
+.ipDrawerBar .ipFlex{flex-shrink:0}
+.ipDrawerBar h2{margin-top:3px}
+.ipDrawerBar .iconlink{background:var(--surface);border-radius:50%;height:33px;width:33px}
+.ipDrawerBody{padding:18px 20px 32px}
+.ipWhen{font-size:11px;display:block;margin-top:2px}
+.nodeTable .ipOpen{box-shadow:inset 3px 0 var(--p)}
+.nodeTable .scrollnodes table .ipOpen,.nodeTable .scrollnodes table .ipOpen:hover{background:#edf4ff}
+.nodeTable .scrollnodes table .ipDetail>td:only-child{padding:0;text-align:left;white-space:normal;max-width:0}
+.inlineBody{container-type:inline-size}
+.inlineFacts .hbar{border-radius:10px;overflow:hidden;background:var(--bot)}
+.inlineFacts .hbar i{display:block;height:100%;background:var(--human)}
+.inlineFacts small .legend{gap:4px;font-size:inherit;white-space:nowrap}
+.inlineFacts small .legend .dot{width:7px;height:7px}
+.inlineEvidence{display:flex;gap:6px 24px;flex-wrap:wrap;color:var(--ink2);margin-top:13px;font-size:12.5px;overflow-wrap:anywhere}
+.inlineFacts>div{min-width:0}
+.inlineBody .detailBottom{flex-wrap:wrap}
+.inlineBody .ipTrace,.inlineBody .detailBottom small{font-size:12px}
+.inlineBody .ipFlex:empty,.inlineBody .detailBottom:has(.ipFlex:empty+.ipFlex:empty){display:none}
+.ipHelp{font-size:12px;color:var(--sub);line-height:1.8;padding:13px 2px 0}
+.ipHelp summary{width:fit-content}
+@media(prefers-reduced-motion:no-preference){
+  #ipDrawer[open]{animation:ipSlide .21s ease-out}
+  .ipPending>svg{animation:ipTurn 1.1s linear infinite}
+}
+@keyframes ipSlide{from{transform:translateX(8%);opacity:.4}}
+@keyframes ipTurn{to{transform:rotate(360deg)}}
+
+@container (max-width:1090px) {
+  .ipPage .metricCell,.ipDrawerBody .metricCell{padding:0 15px;gap:10px}
+  .ipPage .metricCell .main,.ipDrawerBody .metricCell .main{font-size:18px}
+  .ipPage .compare :is(th,td){padding-inline:7px}
+  .ipFindings{margin-inline:15px}
+  .ipPage .trafficBody{gap:4%}
+  .ipPage .donut{height:114px;width:114px}
+  .inlineBody .inlineFacts{gap:12px}
+  .inlineBody .inlineFacts>div+div{padding-left:13px}
+  .inlineBody .inlineFacts strong{font-size:14px}
+}
+@container (max-width:920px) {
+  .ipPage .rgrid,.ipDrawerBody .rgrid{grid-template-columns:minmax(0,1fr);gap:13px}
+  .ipPage .summary,.ipDrawerBody .summary{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:19px;margin:13px 0}
+  .ipPage .metricCell:nth-child(3),.ipDrawerBody .metricCell:nth-child(3){border-left:0}
+  .ipPage .compare .tableWrap,.ipDrawerBody .compare .tableWrap{display:none}
+  .ipMobile{display:block}
+  .ipFindings{margin-top:0}
+  .ipMobile details,.ipFailed{border-top:1px solid var(--line);padding:13px 18px}
+  .ipMobileFlag{margin-left:auto;color:var(--sub);font-size:12px;white-space:nowrap}
+  .ipFailed .cellname{margin-right:auto}
+  .ipFacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .ipFacts>div{display:grid;gap:3px;align-content:start;border-radius:7px;padding:7px 9px;background:var(--surface)}
+  .ipFacts b{font-size:13px}
+  .ipDrawerBody .donut{height:112px;width:112px}
+  .inlineBody .inlineFacts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .inlineBody .inlineFacts>div:nth-child(odd){padding-left:0;border-left:0}
+  .inlineBody .inlineFacts>div:last-child{grid-column:1/-1}
+}
+@container (max-width:565px) {
+  :is(.ipPage,.ipDrawerBody) .overview{padding:18px}
+  .geoVotes{flex-basis:100%;padding-left:0}
+  .ipFindings{grid-template-columns:1fr;margin-inline:13px;gap:11px;font-size:13px;padding-top:12px}
+  .ipFindings small{font-size:11px}
+  :is(.ipPage,.ipDrawerBody) .address{font-size:29px}
+  :is(.ipPage,.ipDrawerBody) .geoplot{width:46%;height:50%;top:1%;opacity:.82}
+  :is(.ipPage,.ipDrawerBody) .v6{font-size:19px;letter-spacing:0}
+  :is(.ipPage,.ipDrawerBody) .identity{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);margin-top:17px;padding-top:13px}
+  .identity>:last-child{grid-column:1/-1}
+  :is(.ipPage,.ipDrawerBody) .fval{font-size:14px}
+  :is(.ipPage,.ipDrawerBody) .radar{padding:16px 17px 13px}
+  :is(.ipPage,.ipDrawerBody) .donut{width:100px;height:100px}
+  :is(.ipPage,.ipDrawerBody) .trafficBody{gap:6px}
+  :is(.ipPage,.ipDrawerBody) .legend{font-size:12px;gap:5px}
+  :is(.ipPage,.ipDrawerBody) .pct{font-size:18px}
+  .trafficNumbers .between{gap:3px}
+  :is(.ipPage,.ipDrawerBody) .trafficNumbers{width:56%}
+  :is(.ipPage,.ipDrawerBody) .summary{row-gap:16px;padding:15px 0}
+  :is(.ipPage,.ipDrawerBody) .metricCell{gap:5px;display:block;position:relative;padding-inline:13px}
+  :is(.ipPage,.ipDrawerBody) .metricCell .ico{width:21px;height:21px;border-radius:6px;position:absolute}
+  .metricCell .ico svg{width:14px}
+  :is(.ipPage,.ipDrawerBody) .metricCell .fkey{padding-left:27px}
+  :is(.ipPage,.ipDrawerBody) .metricCell .main{font-size:16px}
+  :is(.ipPage,.ipDrawerBody) .metricCell small{font-size:11px}
+  :is(.ipPage,.ipDrawerBody) .paneltitle{padding:15px 16px}
+  :is(.ipPage,.ipDrawerBody) .paneltitle>.ipFlex:last-child{justify-content:space-between;flex:1 0 100%}
+  .ipFacts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ipSources,.ipMobile details,.ipFailed{padding:13px 15px}
+  :is(.ipPage,.ipDrawerBody) .datafoot{padding:12px 15px}
+  .inlineBody .detailBottom .ipFlex:last-child{width:100%}
+  .inlineBody .detailBottom .btn{flex:1;padding:0 8px}
+  .inlineBody .inlineFacts strong{font-size:13.5px}
+  .inlineBody .inlineFacts small{font-size:11px}
+}
+@container (max-width:350px) {
+  .ipMobile summary,.ipMobile summary .cellname,.ipMobile summary .mark{gap:4px}
+  .ipMobile summary .cellname{font-size:13px}
+  .ipMobileFlag,.ipMobile summary .mark{font-size:11px}
+}
+@media(max-width:1000px){
+  .ipPage .pageTitle .actions,.reportForm{width:100%;min-width:0}
+  .reportForm>#ipPicker,.reportForm>.qfield{flex:1;min-width:0}
+  .ipPage .qfield{width:100%}
+  .reportForm .mode button{padding-inline:10px}
+  .nodeTable .scrollnodes table .ipDetail>td:only-child{padding:0}
+  .nodeTable td .iconlink{margin-right:4px}
+}
+@media(max-width:760px){
+  .ipPage .pageTitle{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+  .ipPage .reportForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px}
+  .reportForm .mode{grid-column:1/-1}
+  .reportForm .mode button{flex:1;padding-inline:3px;font-size:13px}
+  .reportForm .btn{padding:0 11px;gap:4px}
+  .ipPage .qfield{padding:0 9px;gap:6px;font-size:13px}
+  .ipMenu{left:0;right:auto}
+  .ipIntro{padding:24px 15px}
+  #ipDrawer{width:100vw;border-radius:0}
+  .ipDrawerBar{padding:13px}
+  .ipDrawerBar h2{font-size:15px}
+  .ipDrawerBar .btn{padding-inline:8px;font-size:12px;height:33px}
+  .ipDrawerBody{padding:12px 11px calc(20px + env(safe-area-inset-bottom))}
+  .nodeTable .scrollnodes table tr[data-id]>td:last-child>.iconlink{display:none}
+  .nodeTable .ipRow{font-size:12px;gap:0}
+  .nodeTable .ipWhen{font-size:10px}
+  .inlineBody{padding:15px}
+  .ipHelp{padding-inline:4px}
+}
+
+/* Exit observation and intelligence lookup */
+.ipRadar{position:relative;display:grid;place-items:center;isolation:isolate;height:280px}
+.ipRadar .world{position:absolute;inset:0;width:100%;height:100%;color:#cfdef8;z-index:-1;mask-image:radial-gradient(ellipse,black 36%,transparent 78%)}
+
+.ipRadar .scope{position:relative;width:254px;aspect-ratio:1;background:radial-gradient(circle,#f6faffee 0%,#edf5ff99 60%,transparent 64%);border-radius:50%}
+.ipRadar .scope>svg{width:100%;height:100%}
+.ipRadar .scope strong{position:absolute;inset:39.5%;color:white;display:grid;place-items:center;background:linear-gradient(140deg,#487fff,#1f50e0);border-radius:50%;box-shadow:0 0 0 7px #f6faffdd,0 0 0 8px #cbdff7,0 7px 19px #2e70fc36}
+
+.ipRadar .scope i{width:7px;height:7px;position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#376bf0;box-shadow:0 0 0 4px #2d66ef1a;animation:ipPulse 3.8s ease-in-out infinite;animation-delay:calc(var(--i)*.55s - 1.4s)}
+.ipRadar .scope i:nth-child(3n){background:#03ab97;box-shadow:0 0 0 4px #0cbaa21c}
+.ipRadar .beam{position:absolute;inset:8.4%;border-radius:50%;background:conic-gradient(from 0deg,transparent 0deg,transparent 268deg,#3778ff0d 293deg,#3778ff39 358.9deg,#296cffbb 359deg 360deg);animation:ipSweep 4.8s linear infinite}
+
+.ipScan{padding:clamp(12px,7vh,78px) 0 28px;overflow:hidden;color:var(--ink);text-align:center}
+.ipPage .ipScan{padding:42px 24px 82px;border-radius:var(--rad);background:white;border:1px solid var(--line)}
+.ipRadar{overflow:hidden}
+.scanSteps h2{font-size:22px;margin:22px 0 9px}
+.scanTarget{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap;overflow-wrap:anywhere;color:#536889;font-size:13px}
+.scanTarget .flag{width:20px;height:13px}
+.scanTarget i{height:13px;width:1px;background:#cbd7e8}
+.scanSteps ol{display:flex;gap:28px;list-style:none;max-width:620px;margin:54px auto 30px;padding:0;align-items:center;justify-content:space-between;text-align:left}
+.scanSteps li{display:flex;align-items:center;gap:11px;position:relative;color:#647592}
+.scanSteps li+li:before{content:"";width:clamp(16px,6cqw,44px);height:1px;background:#dbe4f4;position:absolute;right:calc(100% + 12px)}
+.scanSteps li>span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#eff3f9}
+.scanSteps li b{font-size:14px;font-weight:560}
+.scanSteps li small{display:block;font-size:12px;margin-top:4px}
+.scanSteps .active{color:var(--p)}
+.scanSteps .active>span{background:#e6efff}
+.scanSteps .done{color:var(--ink)}
+.scanSteps .done>span{background:#e3f7ed;color:#047855}
+@keyframes ipSweep{to{transform:rotate(360deg)}}
+@keyframes ipPulse{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes reportReveal{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ .ipScan,.ipRail+.ipColumns,.drawerContent{animation:reportReveal .26s ease-out}
+}
+@media(prefers-reduced-motion:reduce){
+ .ipRadar .beam,.ipRadar .scope i{animation:none}
+ .ipRadar .beam{transform:rotate(35deg)}
+}
+@container (max-width:650px){
+ .ipScan,.ipPage .ipScan{padding:20px 10px}
+ .ipRadar{height:225px}
+ .ipRadar .scope{width:min(215px,75%)}
+ .ipRadar .world{width:140%;left:-20%}
+ .scanSteps h2{font-size:19px;margin-top:15px}
+ .scanSteps ol{display:grid;max-width:248px;gap:20px;margin-top:34px}
+ .scanSteps li+li:before{width:1px;height:14px;left:17px;top:-17px}
+}

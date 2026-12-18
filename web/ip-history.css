@@ -1,0 +1,316 @@
+:root{--softInk:#485c7a;--ghost:#f6f9fe;--mono:ui-monospace,"SFMono-Regular",Menlo,monospace}
+.ipText{font:580 15px/1.4 var(--mono);letter-spacing:-.38px;color:var(--ink);min-width:0;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.recClock,.recTitle,.recHead,.recTools,.recFoot,.recFoot>span,.findRec,.geoName,.sharedHint,.recSource,.rcAddr,.recLine>span,.recHelp,.nodeActs,.policyPlate,.sourcesKey,.sourcesKey span,.moveReport,.navSide,.reportDate,.drawerFresh{display:flex;align-items:center}
+.recClock{justify-content:center;width:32px;height:32px;background:#edf3ff;color:var(--p);border-radius:10px;flex:none}
+.recent,.recZero{padding:0;overflow:hidden}
+.recHead,.recFoot,.drawerFresh{justify-content:space-between;gap:14px}
+.recHead{padding:20px 24px;flex-wrap:wrap}
+.recTitle{gap:11px}
+.recTitle h2{font-size:18px}
+.recCount{font-size:13px;color:var(--sub);margin-left:2px}
+.recTools{gap:16px}
+.typeSeg{background:#f0f3f8}
+.typeSeg button{min-width:54px;font-size:13px}
+.findRec{width:222px;border-radius:10px;border:1px solid #dce3ee;padding:0 11px;gap:8px;height:36px;color:#7587a3;cursor:text;background:white}
+.findRec input{flex:1;min-width:0;outline:0;font-size:13px;color:var(--ink)}
+.findRec input::placeholder{color:#7a8aa2}
+.findRec:focus-within{outline:2px solid #8eb3fa;outline-offset:1px}
+.recTable{width:100%}
+.recLine{display:grid;grid-template-columns:1.03fr 1.58fr 1.32fr 1.12fr .95fr .99fr .93fr 20px;align-items:center;width:100%;text-align:left;gap:10px;padding:0 26px;min-height:58px;border-bottom:1px solid var(--line2);font-size:13.5px;letter-spacing:0;color:var(--ink2)}
+.recLine>span{min-width:0}
+.recHdr{background:#f7f9fc;min-height:39px;font-size:12px;font-weight:540;color:var(--sub);border-top:1px solid var(--line2)}
+.recHdr>span:first-child{gap:5px}
+.recHdr svg{color:var(--p)}
+.recItem:hover,.recItem:focus-visible{background:#f4f8ff}
+.recItem:focus-visible{outline-offset:-3px}
+.recItem:hover :is(.ipText,.rcOpen){color:var(--p)}
+.recItem:active:not(:disabled){transform:none}
+.realDate{font-size:13px;color:var(--softInk);white-space:nowrap}
+.realDate>span{color:var(--ink2);margin-left:4px;font-weight:540}
+.recItem .ipText{font-size:14.5px}
+.rcAddr,.geoName,.recSource{gap:8px}
+.geoName .flag{width:23px;height:15px}
+.sharedHint{font-size:11px;font-weight:610;color:#325ac1;background:#edf4ff;gap:3px;padding:2px 6px;border-radius:6px;white-space:nowrap}
+.recSource svg,.rcOpen{color:#8090a8}
+.recItem .ipScore{font-size:15.5px}
+.recItem .ipScore strong{text-align:right;min-width:28px}
+.recItem .ipScore i{height:5px;width:52px}
+.rcScore>small,.rcAi>small{display:none}
+.noScore{color:#8191aa;font-size:15px;margin-left:10px}
+.recFoot{padding:15px 25px;flex-wrap:wrap;color:var(--sub);font-size:12.5px}
+.recFoot>span,.recHelp,.recHelp summary{gap:7px}
+.recFoot .link,.recHelp .link{font-size:12.5px}
+.recHelp{font-size:12.5px;margin:15px 3px 0;color:var(--softInk);gap:20px;flex-wrap:wrap}
+.recHelp summary{list-style:none;display:flex;align-items:center}
+.recHelp details[open]{order:10;width:100%}
+.recHelp details[open] summary{margin-bottom:10px}
+.recHelp .push{margin-left:auto}
+.zeroSearch,.recZero>div:nth-child(2){min-height:220px;display:grid;place-items:center;align-content:center;gap:10px;border-block:1px solid var(--line2);color:var(--sub)}
+.zeroSearch svg,.recZero>div:nth-child(2) svg{color:#7094e3}
+.firstUse{display:grid;gap:var(--gap)}
+.firstUse .recZero>div:nth-child(2){min-height:140px}
+.firstUse .ipIntro{padding:20px 22px}
+.firstUse .ipIntro>svg{width:195px}
+.firstUse .ipIntro small{margin-top:2px;padding-top:10px}
+.firstUse .reportSettings{margin-block:5px}
+.reportDate i{background:currentColor;opacity:.5;width:3px;height:3px;flex:none;border-radius:50%}
+@media(min-width:1000px) and (max-width:1140px){
+ .recLine{padding-inline:16px;gap:6px;grid-template-columns:1fr 1.6fr 1.24fr 1fr .83fr .8fr .8fr 15px}
+ .recItem .ipText{font-size:13.5px}.recItem .ipScore i{width:34px}.recItem .ipScore{gap:6px}
+ .findRec{width:192px}
+}
+@media(max-width:999px){
+ .recHead{padding:16px 18px;gap:13px}.recTools{width:100%;justify-content:space-between}
+ .recItem .ipScore i{display:none}
+ .recLine{grid-template-columns:1fr 1.42fr 1.17fr .96fr 1fr .53fr .65fr 14px;gap:6px;padding-inline:15px;font-size:12.5px}
+ .recLine .ipText{font-size:13px}.recSource,.geoName{gap:5px}.recLine .geoName .flag{width:19px;height:13px}
+}
+@media(max-width:800px){
+ .recHead{padding:15px;gap:14px}.recTitle h2{font-size:16px}.recTitle{gap:9px}.recCount{font-size:12px}
+ .recHead .recClock{height:28px;width:28px;border-radius:8px}.recClock svg{width:17px}
+ .recHdr{display:none}.recItem{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto 14px;grid-template-areas:"ip ip t t" "geo src src src" "q ai kind c";row-gap:7px;padding:15px 16px;align-items:center}
+ .recTable{border-top:1px solid var(--line2)}
+ .rcAddr{grid-area:ip}.rcWhen{grid-area:t;justify-self:end}.rcGeo{grid-area:geo}.rcSource{grid-area:src;justify-self:end}
+ .rcScore{grid-area:q}.rcAi{grid-area:ai}.rcType{grid-area:kind;justify-self:end}.rcOpen{grid-area:c}
+ .rcWhen .realDate,.rcWhen .realDate>span{font-size:11.5px;color:var(--sub)}
+ .recLine .ipText{font-size:15px}.recItem .rcScore,.recItem .rcAi{gap:7px}
+ .recItem .rcScore>small,.recItem .rcAi>small{display:block}
+ .recItem .ipScore i{display:block;width:34px;height:4px}.recItem .ipScore{gap:8px}
+ .recItem .ipScore strong{min-width:0}.rcSource,.rcGeo{font-size:12px;color:var(--softInk)}
+ .rcSource svg{height:13px;width:13px}.sharedHint{font-size:10px;padding-inline:4px}
+ .recFoot{padding:14px;gap:8px;font-size:11.5px}.recFoot .link{font-size:11.5px}
+ .recHelp{gap:10px}
+}
+@media(max-width:650px){
+ .recTools{flex-direction:column-reverse;align-items:stretch;gap:9px}
+ .findRec{width:100%}.findRec input{font-size:14px}.typeSeg{width:100%}.typeSeg button{padding:0 6px;min-width:0;font-size:12px;flex:1}
+ .recHead{gap:11px}.recItem{padding:13px 15px;row-gap:6px}
+}
+@media(max-width:370px){
+ .sharedHint svg{display:none}
+ .recLine .ipText{font-size:13px}.recLine{padding-inline:12px}.recItem .ipScore i{width:33px}
+ .recFoot{padding-inline:12px}.recFoot svg{display:none}.recFoot .link{margin-left:auto}
+}
+
+/* Reading saved reports */
+.moveReport,.navSide{gap:9px}
+.moveReport>span{min-width:44px;text-align:center;color:var(--sub);font-size:13px;white-space:nowrap}
+.reportDate{gap:8px;font-size:13px;flex-wrap:wrap;color:var(--sub)}
+.reportDate .different{color:#265cbe}
+.drawerFresh{margin:2px 25px 16px}
+.drawerFresh .btn{font-size:12.5px;padding:0 12px;height:34px}
+.drawerFresh .reportDate{font-size:12.5px}
+#ipDrawer.archiveDrawer .ipDrawerBar{display:flex;align-items:center;justify-content:space-between;gap:11px;margin:0;padding:20px 25px 14px 25px}
+.archiveDrawer .ipDrawerBar h2{font-size:19px;line-height:1.35}
+.archiveDrawer .ipDrawerBar small{font-size:12px}
+.archiveDrawer .navSide>.iconlink{background:#f0f3f8;border:0;margin-left:7px}
+@media(max-width:760px){
+ .reportDate,.drawerFresh .reportDate{font-size:11.5px;gap:2px 6px}
+ .reportDate>i{display:none}
+ .reportDate>span{flex-basis:100%;padding-left:20px}
+ .drawerFresh .btn{padding-inline:9px;height:34px;font-size:12px;gap:5px;margin-top:3px}
+ #ipDrawer.archiveDrawer .ipDrawerBar{padding:15px 14px 10px;align-items:center}
+ .archiveDrawer .ipDrawerBar h2{font-size:16px;max-width:50vw;overflow-wrap:anywhere}
+ .archiveDrawer .ipDrawerBar small{font-size:11px}
+ .archiveDrawer .navSide>.iconlink{margin:0}
+ .drawerFresh{margin:2px 14px 14px;gap:5px}
+ .navSide{gap:8px}.moveReport{gap:4px}.moveReport>span{font-size:11px;min-width:38px}
+ .archiveDrawer .ipDrawerBody{padding:0 13px 20px}
+ .archiveDrawer .drawerTabs>div{gap:8px}
+ .drawerFresh .btn{margin-top:0}
+}
+@media(max-width:359px){
+ .archiveDrawer .moveReport>span{display:none}.archiveDrawer .ipDrawerBar h2{font-size:14px}
+ .reportDate svg{display:none}.reportDate>span{padding-left:0}
+ .drawerFresh .btn svg{display:none}
+}
+/* Node list */
+.nodeReview .lastScan{background:#ebf2ff;gap:10px;min-height:45px}
+.nodeReview .lastScan .ipFlex{color:#415b88}
+.nodeReview #latestScan{color:#254686}
+.nodeReview #filtercount{padding-left:12px;border-left:1px solid #c6d6ef}
+.nodeActs{gap:18px}
+.nodeActs .exitFast{gap:4px;color:var(--p);font-weight:600}
+@media(max-width:560px){
+ .nodeReview .lastScan:has(.exitFast){flex-wrap:wrap}
+ .nodeReview .nodeActs:has(.exitFast){width:100%;justify-content:space-between}
+}
+.whenBlock{display:grid;color:#526584;line-height:1.45;font-size:12px}
+.whenBlock b{color:#283e60;font-weight:520;font-size:13px}
+.scanDate.due>small{color:#a25d0a;font-size:11px}
+.nodeReview .ipList .infoTable .ipOrg{max-width:183px}
+.nodeReview .ipList .infoTable .nname{gap:8px}
+.nodeReview .ipList .infoTable td:last-child .iconlink{margin-right:4px}
+.nodeReview .ipList .infoTable td,.nodeReview .ipList .infoTable th{padding-inline:7px}
+.nodeReview .ipList .infoTable tr>:first-child{padding-left:20px}
+.nodeReview .ipList .infoTable tr>:last-child{padding-right:20px}
+.nodeReview .ipList .infoTable .ipScore{gap:6px}
+.nodeReview .ipList .infoTable .ipScore i{width:44px}
+.nodeReview .ipList .infoTable .ipKind .chip{font-size:11px}
+.nodeReview .ipList .infoTable .nname small{font-size:11.5px}
+.nodeReview .ipList .infoTable .scanDate{min-width:70px}
+@media(min-width:761px) and (max-width:1250px){
+ .nodeReview .ipList .infoTable .ipScore i,.nodeReview .infoTable .riskSignal svg{display:none}
+ .nodeReview .ipList .infoTable td,.nodeReview .ipList .infoTable th{padding-inline:4px;font-size:12.5px}
+ .nodeReview .ipList .infoTable tr>:first-child{padding-left:10px}.nodeReview .ipList .infoTable tr>:last-child{padding-right:10px}
+ .nodeReview .ipList .infoTable td:last-child>.iconlink{display:none}
+ .nodeReview .ipList .infoTable td .nname,.nodeReview .ipList .infoTable .riskSignal{font-size:12.5px}
+ .nodeReview .ipList .infoTable .ipOrg{max-width:150px;font-size:11.5px}
+ .nodeReview .ipList .infoTable .scanDate{min-width:63px}
+ .nodeReview .ipList .latencyTest{min-width:0}
+}
+@media(min-width:761px) and (max-width:1040px){
+ .nodeReview .ipList .infoTable td .latencyTest>svg,.nodeReview .ipList .infoTable .nname>.flag,.nodeReview .ipList .infoTable .addrCell .chip svg{display:none}
+ .nodeReview .ipList .infoTable .nname small,.nodeReview .ipList .infoTable .ipOrg{max-width:109px;text-overflow:ellipsis;overflow:hidden}
+ .nodeReview .ipList .infoTable .mono{font-size:11.5px}
+ .nodeReview .ipList .infoTable .addrCell{flex-wrap:wrap;gap:4px}
+ .nodeReview .ipList .infoTable .addrCell>.chip{font-size:10px;padding:2px 4px}
+ .nodeReview .ipList .infoTable .ipScore{font-size:14px}
+}
+@media(max-width:760px){
+ .nodeReview .lastScan{padding:10px 12px;gap:8px;flex-wrap:wrap}
+ .nodeActs{gap:10px}.nodeActs .link{font-size:11.5px}
+ .nodeReview .lastScan .ipFlex{gap:3px 5px}
+ .nodeReview #filtercount{font-size:11px;border:0;padding:0}
+ .nodeReview .lastScan svg{display:none}
+ .nodeReview .ipList .infoTable .scanDate{min-width:0}
+ .nodeReview .ipList .infoTable .whenBlock{font-size:11px;text-align:right}
+ .nodeReview .ipList .infoTable .whenBlock b{font-size:11px}
+ .nodeReview .ipList .infoTable .ipOrg{font-size:11px;max-width:100%}
+ .nodeReview .ipList .infoTable .scanDate.due>small{display:none}
+ .nodeReview .ipList .infoTable .ipKind .chip{padding:2px 6px;font-size:10px}
+ .nodeReview .ipList .infoTable .ipKind small{font-size:11px}
+ .nodeReview .ipList .infoTable .addrCell>.chip{font-size:10px;padding:1px 4px}
+}
+@media(max-width:499px){
+ .nodeReview .lastScan{justify-content:space-between;flex-wrap:nowrap}
+ .nodeReview .lastScan>.ipFlex{flex:1}
+ .nodeReview .lastScan .nodeActs{flex-shrink:0}
+}
+@media(max-width:369px){
+ .nodeReview .infoTable .addrCell>.chip{display:none}
+ .nodeReview .lastScan{flex-wrap:wrap}
+ .nodeReview .lastScan .ipFlex{flex-basis:100%}
+ .nodeReview .lastScan #filtercount{flex-basis:auto}
+}
+/* Settings */
+.policyPlate p{font-size:12px;color:var(--sub);margin-top:7px;line-height:1.6}
+.settingsUI .privacyGrid .settingsStack .settingsNote{font-size:12px;line-height:1.6}
+.settingsUI .privacyGrid .settingsStack .settingsNote>svg{flex-shrink:0}
+.settingsUI .privacyGrid .settingsStack .row{gap:12px}
+.settingsUI .privacyGrid .settingsStack .field b{font-size:14px}
+.policyPlate{gap:14px;border-radius:12px;padding:16px;background:#edf4ff;color:#204caa}
+.policyPlate p{margin-top:2px;color:#465f91}
+.policyGlyph{position:relative;display:grid;place-items:center;width:39px;height:39px;background:white;border-radius:11px;color:var(--p);box-shadow:0 3px 9px #264aa611;flex:none}
+.policyGlyph b{position:absolute;top:15px;font-size:12px;font-weight:700}
+.sourcesKey{gap:24px;padding:16px 0 18px;color:var(--softInk);border-bottom:1px solid var(--line2);font-size:13px}
+.sourcesKey span{gap:7px;white-space:nowrap}
+.sourcesKey svg{color:var(--p)}
+.settingsUI .archiveSettings .row{margin-top:12px}
+.settingsUI .privacyGrid .settingsStack .field p{font-size:12px}
+@media(max-width:940px){
+ .sourcesKey{gap:10px;justify-content:space-between;font-size:12px}
+ .sourcesKey span{gap:4px}.policyPlate{gap:12px;padding:14px}
+ .settingsUI .privacyGrid .settingsStack .field b{font-size:13px}
+}
+.firstUse details.providerInfo{padding:5px 0;font-size:12.5px;color:var(--sub)}
+.firstUse details.providerInfo small{display:block;margin:8px auto 0}
+.firstUse .ipIntro p{font-size:13px}
+@media(max-width:800px){
+ .firstUse .ipIntro{gap:8px;padding:16px}.firstUse .ipIntro>svg{width:128px}
+ .firstUse .ipIntro p{font-size:12.5px;line-height:1.65}
+ .firstUse .reportSettings{margin:0}
+ .firstUse .reportSettings>span{display:none}
+ .firstUse .recZero>div:nth-child(2){min-height:120px}
+ .firstUse .recHead{padding:13px 15px}
+ .settingsUI .privacyGrid .settingsStack .row{gap:7px}
+}
+@media(max-width:1140px){.rcOpen svg{width:14px;height:14px}}
+
+.geoName,.recSource{min-width:0}
+.geoName>span:last-child,.recSource>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recSource svg,.geoName .flag,.sharedHint,.drawerFresh .btn{flex-shrink:0}
+.recMore{margin:12px auto;display:flex}
+.ipDrawerBar>div:first-child{min-width:0;overflow-wrap:anywhere}
+.moveReport .iconlink{border:1px solid var(--line);border-radius:9px}
+.moveReport .iconlink:disabled{opacity:.45}
+.nodeReview #filtercount:empty{display:none}
+@media(max-width:800px){.rcSource{max-width:42vw}}
+
+/* Access type is independent of the risk and purity scales. */
+.chip.accessBadge {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:3px 8px;
+  border-radius:7px;
+  font-size:12px;
+  line-height:1.45;
+  font-weight:550;
+  letter-spacing:0;
+  white-space:nowrap;
+  color:#52647d;
+  background:#eef2f7;
+}
+.accessBadge svg{flex:none;stroke-width:2}
+.accessBadge.residential{color:#087455;background:#e2f7ee}
+.accessBadge.business{color:#225abc;background:#e8f1ff}
+.accessBadge.commercial{color:#7541b7;background:#f2eaff}
+.accessBadge.hosting{color:#4d50ac;background:#edefFF}
+.accessBadge.wireless{color:#08687a;background:#def5fb}
+.accessBadge.public{color:#405b83;background:#e8eff9}
+@media(max-width:1100px){
+  .chip.accessBadge{font-size:11.5px;gap:3px;padding-inline:6px}
+}
+@media(min-width:761px) and (max-width:1100px){
+  .ipList .accessBadge svg,.rcType .accessBadge svg{display:none}
+}
+@media(max-width:760px){
+  .recItem .rcScore,.recItem .rcAi{gap:5px}
+  .recItem .ipScore{gap:5px;font-size:14px}
+  .rcType .accessBadge,.ipList .ipKind .accessBadge{font-size:11px}
+  .nodeReview .ipList .infoTable .ipKind small{margin-left:5px}
+}
+@media(max-width:430px){
+  .accessBadge.unknown svg{display:none}
+}
+@media(max-width:385px){
+  .recItem .ipScore i,.voteGrid .accessBadge svg{display:none}
+  .recItem .rcType .accessBadge{font-size:11px}
+}
+@media(max-width:360px){
+  .nodeReview .ipList .infoTable .ipKind small{margin-left:0}
+  .rcType .accessBadge svg,.ipList .ipKind .accessBadge svg{display:none}
+  .chip.accessBadge.unknown{white-space:normal}
+}
+
+/* The access type and registration comparison are independent observations. */
+.typeStack{display:inline-flex;flex-direction:column;align-items:flex-start;gap:4px}
+.originBadge{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:550;line-height:16px;
+ padding:0 5px;border-radius:5px;border:1px solid #dce3ed;color:#63738c;background:#f8fafd;white-space:nowrap}
+.originBadge.native{color:#0e7366;background:#f3fcf9;border-color:#c7ebe1}
+.originBadge.broadcast{color:#975113;background:#fffbf3;border-color:#f4d9b1}
+.originBadge svg{stroke-width:1.9;flex:none}
+.addrCell .exitHint,.rcWhen .ageNote.closing{color:#a5550e}
+.recLine .rcWhen{flex-wrap:wrap}
+.rcWhen .ageNote{width:100%;font-size:11px;line-height:1.25;color:var(--sub)}
+@media(max-width:760px){
+ .typeStack{gap:3px}
+ .originBadge{font-size:10px;padding-inline:4px}
+ .rcWhen .ageNote{text-align:right}
+ .recLine .rcWhen{justify-content:flex-end}
+ .nodeReview .lastScan .nodeActs{flex-wrap:wrap}
+}
+@media(max-width:380px){.typeStack svg{display:none}}
+
+@media(max-width:600px){
+ .nodeReview .pageTitle .actions{width:100%;gap:6px}
+ .nodeReview .pageTitle .actions .btn{flex:1 0 auto;padding:0 5px;font-size:12px;gap:4px}
+ .nodeReview .pageTitle .actions .btn svg{display:none}
+}
+@media(max-width:360px){
+ .nodeReview .pageTitle .actions .btn{font-size:11.5px;padding-inline:3px}
+}
+@media(min-width:761px) and (max-width:1040px){
+ .nodeReview .ipList .infoTable .riskSignal{white-space:normal;max-width:74px;font-size:12px}
+}

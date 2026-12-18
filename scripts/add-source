@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+PROJECT="$(cd "$(dirname "$0")/.." && pwd)"
+exec "$PROJECT/.venv/bin/python" "$PROJECT/scripts/add_source.py" "$@"

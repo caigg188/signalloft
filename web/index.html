@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="signalloft-token" content="__UI_TOKEN__" />
+    <meta name="referrer" content="no-referrer" />
+    <title>SignalLoft · 观澜</title>
+    <meta name="description" content="本地网络管理中心，查看流量用量、聚合订阅、分析出口 IP 和诊断网络" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/svg+xml" href="/static/brand/favicon.svg" sizes="any" />
+    <link rel="apple-touch-icon" href="/static/brand/touch.png" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/usage.css" />
+    <link rel="stylesheet" href="/static/reminders.css" />
+    <link rel="stylesheet" href="/static/diagnostics.css" />
+    <link rel="stylesheet" href="/static/report.css" />
+    <link rel="stylesheet" href="/static/ip-scores.css" />
+    <link rel="stylesheet" href="/static/subscriptions.css" />
+    <link rel="stylesheet" href="/static/settings.css" />
+    <link rel="stylesheet" href="/static/quota.css" />
+    <link rel="stylesheet" href="/static/ip-history.css" />
+    <link rel="stylesheet" href="/static/nodes.css" />
+    <script type="module" src="/static/app.js"></script>
+  </head>
+  <body class="A">
+    <header class="top"><div class="wrap" id="nav"></div></header>
+    <main class="wrap">
+      <div id="error" role="alert" hidden></div>
+      <div id="page"><div class="card empty">正在读取本机网络…</div></div>
+      <footer class="foot">SignalLoft · 观澜<span id="footer"></span></footer>
+    </main>
+    <dialog id="sourceDialog" class="settingsUI" aria-labelledby="sourceTitle"></dialog>
+    <dialog id="settingsDialog" class="settingsUI" aria-labelledby="settingsTitle"></dialog>
+    <dialog id="tgDialog" aria-label="Telegram 通知"></dialog>
+    <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+    <dialog id="fetchDialog" aria-label="拉取方式"></dialog>
+    <dialog id="resetEditor" class="rx-dialog rx-editor rx-form" aria-labelledby="resetTitle"></dialog>
+    <dialog id="ipDrawer" class="archiveDrawer" aria-labelledby="drawerTitle"></dialog>
+    <div role="status" id="toast"></div>
+  </body>
+</html>

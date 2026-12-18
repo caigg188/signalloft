@@ -1,0 +1,316 @@
+# 本机聚合订阅的分组与分流规则。include 在生成订阅时展开。
+# all 在固定选项后列出所有代理。region:地区 只追加本区代理。
+# auto:地区 严格限制地区和倍率。全局 auto 还承载境外 DNS 和 STUN。
+# ai 追加美国节点，google 按美国、日本、台湾的顺序追加节点。默认选项与显示顺序独立。
+rule-providers:
+  ai-openai:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "{{SIGNALLOFT_RULESET_BASE}}/ai-openai.yaml"
+    path: "./ruleset/signalloft/ai-openai.yaml"
+    interval: 3600
+  ai-claude:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "{{SIGNALLOFT_RULESET_BASE}}/ai-claude.yaml"
+    path: "./ruleset/signalloft/ai-claude.yaml"
+    interval: 3600
+  ai-gemini:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "{{SIGNALLOFT_RULESET_BASE}}/ai-gemini.yaml"
+    path: "./ruleset/signalloft/ai-gemini.yaml"
+    interval: 3600
+  ai-copilot:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "{{SIGNALLOFT_RULESET_BASE}}/ai-copilot.yaml"
+    path: "./ruleset/signalloft/ai-copilot.yaml"
+    interval: 3600
+
+proxy-groups:
+  - name: "🚀 节点选择"
+    type: select
+    include: all
+    proxies:
+      - "⚡ 自动选择"
+      - "🛟 故障转移"
+      - "🇭🇰 香港"
+      - "🇹🇼 台湾"
+      - "🇸🇬 新加坡"
+      - "🇺🇸 美国"
+      - "🇯🇵 日本"
+      - "🌍 其他地区"
+      - "DIRECT"
+
+  - &auto
+    name: "⚡ 自动选择"
+    type: url-test
+    include: auto
+    url: "http://www.gstatic.com/generate_204"
+    interval: 300
+    tolerance: 50
+    lazy: true
+
+  # 故障转移的优先级独立于地区展示顺序。
+  - name: "🛟 故障转移"
+    type: fallback
+    proxies:
+      - "🇭🇰 香港"
+      - "🇯🇵 日本"
+      - "🇺🇸 美国"
+      - "🇸🇬 新加坡"
+      - "🇹🇼 台湾"
+      - "🌍 其他地区"
+    url: "http://www.gstatic.com/generate_204"
+    interval: 300
+
+  - name: "🇭🇰 香港"
+    type: select
+    include: "region:香港"
+    proxies: ["⚡ 香港自动选择"]
+
+  - name: "🇹🇼 台湾"
+    type: select
+    include: "region:台湾"
+    proxies: ["⚡ 台湾自动选择"]
+
+  - name: "🇸🇬 新加坡"
+    type: select
+    include: "region:新加坡"
+    proxies: ["⚡ 新加坡自动选择"]
+
+  - name: "🇺🇸 美国"
+    type: select
+    include: "region:美国"
+    proxies: ["⚡ 美国自动选择"]
+
+  - name: "🇯🇵 日本"
+    type: select
+    include: "region:日本"
+    proxies: ["⚡ 日本自动选择"]
+
+  - name: "🌍 其他地区"
+    type: select
+    include: "region:其他"
+    proxies: ["⚡ 其他自动选择"]
+
+  - name: "🤖 AI"
+    type: select
+    include: ai
+    default-selected: "⚡ 美国自动选择"
+    proxies: &ai_regions
+      - "🚀 节点选择"
+      - "⚡ 自动选择"
+      - "⚡ 美国自动选择"
+      - "🇺🇸 美国"
+      - "🇸🇬 新加坡"
+      - "🇯🇵 日本"
+      - "🇹🇼 台湾"
+
+  - name: "🔍 Google"
+    type: select
+    include: google
+    default-selected: "⚡ 美国自动选择"
+    proxies: *ai_regions
+
+  - name: "📱 通讯 / 社交"
+    type: select
+    proxies: &scene
+      - "🚀 节点选择"
+      - "⚡ 自动选择"
+      - "🇭🇰 香港"
+      - "🇹🇼 台湾"
+      - "🇸🇬 新加坡"
+      - "🇺🇸 美国"
+      - "🇯🇵 日本"
+      - "🌍 其他地区"
+
+  - name: "🎬 流媒体"
+    type: select
+    proxies: *scene
+
+  - name: "💻 开发 / 技术"
+    type: select
+    proxies: *scene
+
+  - name: "🍎 Apple"
+    type: select
+    proxies:
+      - "DIRECT"
+      - "🚀 节点选择"
+      - "⚡ 自动选择"
+      - "🇭🇰 香港"
+      - "🇹🇼 台湾"
+      - "🇸🇬 新加坡"
+      - "🇺🇸 美国"
+      - "🇯🇵 日本"
+      - "🌍 其他地区"
+
+  # 只作为组内选项。沿用全局探测设置，不共享跨区候选。
+  - <<: *auto
+    name: "⚡ 香港自动选择"
+    include: "auto:香港"
+    hidden: true
+
+  - <<: *auto
+    name: "⚡ 台湾自动选择"
+    include: "auto:台湾"
+    hidden: true
+
+  - <<: *auto
+    name: "⚡ 新加坡自动选择"
+    include: "auto:新加坡"
+    hidden: true
+
+  - <<: *auto
+    name: "⚡ 美国自动选择"
+    include: "auto:美国"
+    hidden: true
+
+  - <<: *auto
+    name: "⚡ 日本自动选择"
+    include: "auto:日本"
+    hidden: true
+
+  - <<: *auto
+    name: "⚡ 其他自动选择"
+    include: "auto:其他"
+    hidden: true
+
+rules:
+  # 本机与私网
+  - "GEOSITE,private,DIRECT"
+  - "IP-CIDR,127.0.0.0/8,DIRECT,no-resolve"
+  - "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve"
+  - "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve"
+  - "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve"
+  - "IP-CIDR,100.64.0.0/10,DIRECT,no-resolve"
+  - "IP-CIDR,169.254.0.0/16,DIRECT,no-resolve"
+  - "IP-CIDR,224.0.0.0/4,DIRECT,no-resolve"
+  - "IP-CIDR6,::1/128,DIRECT,no-resolve"
+  - "IP-CIDR6,fc00::/7,DIRECT,no-resolve"
+  - "IP-CIDR6,fe80::/10,DIRECT,no-resolve"
+
+  # 国内 DoH 直连
+  - "DOMAIN-SUFFIX,doh.pub,DIRECT"
+  - "DOMAIN-SUFFIX,dns.alidns.com,DIRECT"
+  - "DOMAIN-SUFFIX,alidns.com,DIRECT"
+
+  # 可选的本机订阅域名按精确匹配展开，未配置时省略。
+  - "{{SIGNALLOFT_PROXY_DOMAINS}}"
+
+  # STUN 优先于 cn、Google 和开发工具。若所选节点不支持 UDP，禁止继续落到直连。
+  # 保留 TURN、通话及游戏的其他端口，避免一刀切拦截 UDP。
+  - "GEOSITE,category-stun,⚡ 自动选择"
+  - "DOMAIN,stun.cloudflare.com,⚡ 自动选择"
+  - "DOMAIN,global.stun.twilio.com,⚡ 自动选择"
+  - "GEOSITE,category-stun,REJECT"
+  - "DOMAIN,stun.cloudflare.com,REJECT"
+  - "DOMAIN,global.stun.twilio.com,REJECT"
+
+  # 国内 CDN 直连，必须在 Google 规则之前
+  - "DOMAIN-SUFFIX,googleapis.cn,DIRECT"
+  - "DOMAIN-SUFFIX,amazon.cn,DIRECT"
+  - "DOMAIN-SUFFIX,amazonaws.com.cn,DIRECT"
+
+  # 国内 AI 直连，避免把 DeepSeek 等送进美国 AI 组
+  - "GEOSITE,category-ai-cn,DIRECT"
+
+  # Google 的 AI 域名也在通用 AI 分类中，先匹配 Google 专属规则。
+  - "RULE-SET,ai-gemini,🔍 Google,no-resolve"
+  - "GEOSITE,google-gemini,🔍 Google"
+  - "GEOSITE,google-deepmind,🔍 Google"
+
+  # 在引用处限制 IP/ASN 规则主动解析，镜像更新后仍生效。
+  - "RULE-SET,ai-openai,🤖 AI,no-resolve"
+  - "RULE-SET,ai-claude,🤖 AI,no-resolve"
+  - "RULE-SET,ai-copilot,🤖 AI,no-resolve"
+  - "GEOSITE,category-ai-!cn,🤖 AI"
+  - "GEOSITE,category-ai-chat-!cn,🤖 AI"
+  - "GEOSITE,openai,🤖 AI"
+  - "GEOSITE,anthropic,🤖 AI"
+  - "GEOSITE,github-copilot,🤖 AI"
+  - "GEOSITE,perplexity,🤖 AI"
+  - "DOMAIN-SUFFIX,x.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,grok.com,🤖 AI"
+  - "DOMAIN-SUFFIX,mistral.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,huggingface.co,🤖 AI"
+  - "DOMAIN-SUFFIX,hf.co,🤖 AI"
+  - "DOMAIN-SUFFIX,midjourney.com,🤖 AI"
+  - "DOMAIN-SUFFIX,cursor.com,🤖 AI"
+  - "DOMAIN-SUFFIX,cursor.sh,🤖 AI"
+  - "DOMAIN-SUFFIX,windsurf.com,🤖 AI"
+  - "DOMAIN-SUFFIX,codeium.com,🤖 AI"
+  - "DOMAIN-SUFFIX,poe.com,🤖 AI"
+  - "DOMAIN-SUFFIX,character.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,civitai.com,🤖 AI"
+  - "DOMAIN-SUFFIX,runwayml.com,🤖 AI"
+  - "DOMAIN-SUFFIX,elevenlabs.io,🤖 AI"
+  - "DOMAIN-SUFFIX,suno.com,🤖 AI"
+  - "DOMAIN-SUFFIX,udio.com,🤖 AI"
+  - "DOMAIN-SUFFIX,luma.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,lumalabs.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,klingai.com,🤖 AI"
+  - "DOMAIN-SUFFIX,recraft.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,ideogram.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,stability.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,stablediffusionweb.com,🤖 AI"
+  - "DOMAIN-SUFFIX,perplexity.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,copilot.microsoft.com,🤖 AI"
+  - "DOMAIN-SUFFIX,copilot.cloud.microsoft,🤖 AI"
+  - "DOMAIN-SUFFIX,muse.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,meta.com,🤖 AI"
+  - "DOMAIN-SUFFIX,meta.ai,🤖 AI"
+  - "DOMAIN-SUFFIX,metaaivm.com,🤖 AI"
+  - "DOMAIN-SUFFIX,facebook.com,🤖 AI"
+  - "DOMAIN-SUFFIX,fb.com,🤖 AI"
+  - "DOMAIN-SUFFIX,fbcdn.net,🤖 AI"
+  - "DOMAIN-SUFFIX,facebook.net,🤖 AI"
+  - "DOMAIN-SUFFIX,instagram.com,🤖 AI"
+  - "DOMAIN-SUFFIX,cdninstagram.com,🤖 AI"
+  - "DOMAIN-SUFFIX,whatsapp.com,🤖 AI"
+  - "DOMAIN-SUFFIX,whatsapp.net,🤖 AI"
+
+  # 通讯 / 社交
+  - "GEOSITE,telegram,📱 通讯 / 社交"
+  - "GEOSITE,discord,📱 通讯 / 社交"
+  - "GEOSITE,twitter,📱 通讯 / 社交"
+  - "GEOSITE,reddit,📱 通讯 / 社交"
+  - "DOMAIN-SUFFIX,x.com,📱 通讯 / 社交"
+
+  # 流媒体
+  - "GEOSITE,youtube,🎬 流媒体"
+  - "GEOSITE,netflix,🎬 流媒体"
+  - "GEOSITE,spotify,🎬 流媒体"
+
+  # 开发 / 技术
+  - "GEOSITE,github,💻 开发 / 技术"
+  - "GEOSITE,microsoft-dev,💻 开发 / 技术"
+  - "GEOSITE,jetbrains,💻 开发 / 技术"
+  - "DOMAIN-SUFFIX,npmjs.org,💻 开发 / 技术"
+  - "DOMAIN-SUFFIX,npmjs.com,💻 开发 / 技术"
+  - "DOMAIN-SUFFIX,pypi.org,💻 开发 / 技术"
+  - "DOMAIN-SUFFIX,pythonhosted.org,💻 开发 / 技术"
+  - "DOMAIN-SUFFIX,docker.com,💻 开发 / 技术"
+  - "DOMAIN-SUFFIX,docker.io,💻 开发 / 技术"
+  - "DOMAIN-SUFFIX,cloudflare.com,💻 开发 / 技术"
+  - "DOMAIN-SUFFIX,vercel.com,💻 开发 / 技术"
+  - "DOMAIN-SUFFIX,stackoverflow.com,💻 开发 / 技术"
+  - "DOMAIN-SUFFIX,jetbrains.com,💻 开发 / 技术"
+
+  # Apple
+  - "GEOSITE,apple,🍎 Apple"
+
+  # Google 放在流媒体/开发之后，避免 Google 分类先吃掉 YouTube 等子集
+  - "GEOSITE,google,🔍 Google"
+
+  # 国内流量
+  - "GEOSITE,cn,DIRECT"
+  - "GEOIP,CN,DIRECT,no-resolve"
+
+  - "MATCH,🚀 节点选择"

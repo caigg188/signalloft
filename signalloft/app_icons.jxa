@@ -1,0 +1,36 @@
+// Run once per batch with /usr/bin/osascript -l JavaScript. The only input is a
+// JSON array of installed bundle paths selected by app_icons.py, never source.
+ObjC.import('AppKit');
+
+function render(image) {
+    const bitmap = $.NSBitmapImageRep.alloc.initWithBitmapDataPlanesPixelsWidePixelsHighBitsPerSampleSamplesPerPixelHasAlphaIsPlanarColorSpaceNameBytesPerRowBitsPerPixel(
+        null, 64, 64, 8, 4, true, false, $.NSDeviceRGBColorSpace, 0, 0
+    );
+    const ctx = $.NSGraphicsContext.graphicsContextWithBitmapImageRep(bitmap);
+    $.NSGraphicsContext.saveGraphicsState;
+    try {
+        $.NSGraphicsContext.setCurrentContext(ctx);
+        ctx.imageInterpolation = $.NSImageInterpolationHigh;
+        image.drawInRectFromRectOperationFraction(
+            $.NSMakeRect(0, 0, 64, 64), $.NSMakeRect(0, 0, image.size.width, image.size.height),
+            $.NSCompositingOperationSourceOver, 1
+        );
+    } finally {
+        $.NSGraphicsContext.restoreGraphicsState;
+    }
+    const png = bitmap.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $({}));
+    return ObjC.unwrap(png.base64EncodedStringWithOptions(0));
+}
+
+function run() {
+    const input = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+    const paths = JSON.parse(ObjC.unwrap($.NSString.alloc.initWithDataEncoding(input, $.NSUTF8StringEncoding)));
+    const workspace = $.NSWorkspace.sharedWorkspace;
+    return JSON.stringify(paths.map(path => {
+        try {
+            return render(workspace.iconForFile(path));
+        } catch (_) {
+            return null;
+        }
+    }));
+}

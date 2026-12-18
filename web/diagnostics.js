@@ -1,0 +1,613 @@
+import {
+  vm,
+  mixedPort,
+  $,
+  h,
+  text,
+  api,
+  popup,
+  toast,
+  ms,
+  sky,
+  stamp,
+  I,
+  ico,
+  online,
+  point,
+  chip,
+  btn,
+  pairs,
+  fill,
+  pageTitle,
+  last,
+  modeName,
+  nodeFor,
+  shortNode,
+  flag,
+  resolve,
+  readable,
+} from './ui.js';
+import { product } from './ip-panels.js';
+import { mark, choice, box, subline, note, updateDialog } from './probe-ui.js';
+
+const verdicts = {
+  normal: ['正常', 'good', '收到了预期的入口响应。没有验证登录、聊天或播放功能。'],
+  challenge: ['需验证', 'warm', '站点返回了验证页。请在浏览器打开网站，确认能否正常使用。'],
+  login: ['需登录', 'warm', '网站要求登录。请在浏览器中确认账户状态。'],
+  limited: ['限流', 'warm', '网站限制了请求频率，稍后再试。'],
+  denied: ['拒绝访问', 'warm', '站点拒绝了这次请求。仅凭 403 无法确认地区限制。'],
+  region: ['地区限制', 'warm', '入口页面提示地区不受支持。请核对当前出口和站点支持范围。'],
+  redirect: ['跳转', 'warm', '站点要求跳转。检测在第一个响应处停止，未访问跳转地址。'],
+  unexpected: ['待核实', 'warm', '响应不符合这个入口的预期，请在浏览器核对。'],
+  server: ['服务异常', 'bad', '收到了服务端错误。可对比同一出口的其他网站。'],
+  timeout: ['超时', 'bad', '超过单站 6 秒检测预算。可重测并对照同一出口的其他网站。'],
+  get proxy() {
+    return ['代理异常', 'bad', `连接本机 ${mixedPort()} 失败，请确认 Clash 已启动并监听该端口。`];
+  },
+  connect: ['隧道失败', 'bad', '本地代理未能建立 CONNECT 隧道，请检查分流和代理状态。'],
+  tls: ['TLS 异常', 'bad', '无法完成 HTTPS 握手，请检查证书、系统时间和当前线路。'],
+  transport: ['连接异常', 'bad', '响应中断或无法解析，请重测并对比其他网站。'],
+  busy: ['繁忙', 'neutral', '已有检测占用本机资源，稍后可重测。'],
+  unknown: ['未确认', 'neutral', '没有取得完整检测结果，请检查本机服务后重试。'],
+  idle: ['未测', 'neutral', '尚未检测这个网站。'],
+};
+const stages = {
+  proxy: '本机代理',
+  connect: '代理隧道',
+  tls: 'TLS 握手',
+  headers: '等待响应头',
+  body: '读取响应',
+};
+const sites = () => vm.net.sites || [];
+const groups = () => [...new Set(sites().map((t) => t.group))];
+const members = (group) => sites().filter((t) => t.group === group);
+const site = (key) => sites().find((t) => t.id === key);
+const failures = () => sites().filter((t) => last(t.id) && !last(t.id).available);
+const status = (row) =>
+  verdicts[row?.state || (row?.available ? 'normal' : row ? 'transport' : 'idle')] || verdicts.unknown;
+const action = (key, label, cls, extra) => choice('diag:' + key, label, cls, extra);
+const repeat = (key, label) =>
+  action(key, I('refresh', 15), 'retest', `aria-label="${h(label)}" title="${h(label)}"`);
+const checkedTime = (value) =>
+  value
+    ? stamp(value) + '<span class="seconds">' + h(new Date(value).toTimeString().slice(5, 8)) + '</span>'
+    : '—';
+const baseChecks = ['web', 'dns'];
+let errorsOnly = false,
+  selection = new Set(),
+  preset,
+  previousRun,
+  proxyUnavailable = false;
+
+function ticks(key, size = 12, large = false) {
+  const history = vm.diagnoses[key] || [];
+  const bars = Array.from({ length: size }, (_, i) => {
+    const row = history[history.length - size + i];
+    if (!row) return '<i class="t-z"></i>';
+    const [label, tone] = status(row);
+    const color = { good: 's', warm: 'a', bad: 'r', neutral: 'z' }[tone];
+    return `<i class="t-${color}" title="${stamp(row.checked_at)} · ${label}"></i>`;
+  });
+  return `<span class="siteTicks ${large ? 'bigger' : ''}" aria-label="本页最近 ${size} 次检测">${bars.join('')}</span>`;
+}
+
+function pathLabel(list) {
+  const paths = list.filter((t) => last(t.id)).map((t) => last(t.id).route?.chain);
+  if (!paths.length) return '';
+  if (paths.every((p) => !p)) return '路径未捕获';
+  if (paths.some((p) => !p)) return '部分已捕获';
+  const n = new Set(paths.map((p) => JSON.stringify(p))).size;
+  if (n > 1) return n + ' 条路径';
+  const name = paths[0].at(-1);
+  if (name === 'DIRECT') return '直连';
+  return nodeTag(name);
+}
+function nodeTag(name) {
+  const node = nodeFor(name);
+  return (node ? flag(node.country) : '') + `<span title="${h(name)}">${h(shortNode(name))}</span>`;
+}
+function siteRow(t) {
+  const r = last(t.id),
+    run = vm.diagnosticRun,
+    queued = run?.pending.has(t.id),
+    active = run?.active.has(t.id);
+  const [label, tone] = status(r);
+  let right;
+  if (active || queued || !r) {
+    right = `<span class="st ${active ? 'working' : ''}">${active ? I('pulse', 14) + '检测中' : queued ? '排队中' : '未测'}</span>`;
+  } else if (r.available) {
+    right = `<span class="timing">${ms(r.elapsed)}${I('good', 16)}</span>`;
+  } else {
+    right = `<span class="timing ${tone}-ink">${label}${I(r.state === 'timeout' ? 'clock' : tone === 'warm' ? 'shield' : 'info', 16)}</span>`;
+  }
+  return action(
+    'detail:' + t.id,
+    mark(t.id) + `<b>${h(t.name)}</b>` + (r ? ticks(t.id) : '<span></span>') + right,
+    'site-row',
+    `title="${h(t.host)} · ${stamp(r?.checked_at)}" aria-label="${h(t.name)} · ${active ? '检测中' : queued ? '排队中' : label} · 查看详情" ${run ? 'disabled' : ''}`,
+  );
+}
+function category(name, i) {
+  const list = members(name),
+    known = list.filter((t) => last(t.id)),
+    count = known.filter((t) => last(t.id).available).length;
+  const show = errorsOnly ? list.filter((t) => last(t.id) && !last(t.id).available) : list;
+  if (!show.length) return '';
+  const run = vm.diagnosticRun;
+  const hint = run
+    ? list.some((t) => run.active.has(t.id))
+      ? '检测中'
+      : list.some((t) => run.pending.has(t.id))
+        ? '等待中'
+        : ''
+    : pathLabel(list);
+  const stat = known.length
+    ? `<small class="gstat" title="最近正常 / 已测">${count} / ${known.length}</small>`
+    : '';
+  return `<section class="card category"><div class="between"><h2>${h(name)}${stat}</h2><div class="row"><small>${hint}</small>${run ? '' : repeat('group:' + i, '检测' + name)}</div></div>
+    <div class="site-list">${show.map(siteRow).join('')}</div></section>`;
+}
+function googleOutcome(check) {
+  if (check.reference_only) return '仅供参考';
+  if (check.execution_error) return '执行失败';
+  return check.ok ? '通过' : '异常';
+}
+function otherTests() {
+  const slice = (key, icon, color, title, summary) =>
+    action(
+      key,
+      ico(icon, color) + subline(title, summary) + I('next', 16),
+      'slice',
+      vm.diagnosticRun ? 'disabled' : '',
+    );
+  const c = vm.status.check,
+    web = last('web'),
+    dns = last('dns');
+  const services = c.services || [];
+  const info = vm.status.checking
+    ? '检测中…'
+    : c.last_at
+      ? `${googleOutcome(c)} · ${services.filter((s) => s.ok).length}/${services.length} · ${stamp(c.last_at)} · ${h(shortNode(c.node))}`
+      : '尚未检测';
+  const base = (r, detail) => (r?.available ? detail + ' · ' + ms(r.elapsed) : r ? '未取得结果' : '尚未检测');
+  return `<section class="card other-tests">${slice('infra', 'globe', sky, 'Web 出口', base(web, h(web?.ip) + ' · ' + text(web?.country)))}${slice('infra', 'network', '#148a82', 'DNS 解析', base(dns, '递归出口 ' + text(dns?.servers?.[0])))}${slice('google', 'google', sky, 'Google 专项', info)}</section>`;
+}
+function summary() {
+  const run = vm.diagnosticRun;
+  const results = sites()
+    .map((t) => last(t.id))
+    .filter(Boolean);
+  if (run)
+    return `<section class="stage" role="status"><div class="between"><div class="overview"><h2>${run.stopped ? '等待在途检测结束' : '正在检测'}</h2><small>${run.done} / ${run.total} 项已完成</small></div><small>${run.active.size} 项进行中</small></div>${fill((100 * run.done) / run.total)}</section>`;
+  if (!results.length)
+    return `<section class="stage"><div class="between"><div class="overview"><h2>网站连通性</h2><small>本页还没有检测记录</small></div>${action('all', '检测全部 ' + (sites().length + baseChecks.length) + ' 项' + I('next', 14), 'link')}</div></section>`;
+  const failed = failures().length;
+  const counts = [
+    ['good', '正常', '#0fa687'],
+    ['warm', '受限或待核实', '#df961e'],
+    ['bad', '异常', '#dc5563'],
+    ['neutral', '未确认', '#8190a9'],
+  ]
+    .map(([code, label, color]) => {
+      const matching = results.filter((r) => status(r)[1] === code);
+      if (!matching.length) return '';
+      const txt = matching.every((r) => r.state === matching[0].state) ? status(matching[0])[0] : label;
+      return `<span>${point(color)}<b>${matching.length}</b> ${txt}</span>`;
+    })
+    .join('');
+  return `<section class="summary between"><div class="overview"><h2>各站最近结果</h2><div class="counts">${counts}</div></div><div class="functions"><div class="seg">${action('show', '全部 ' + sites().length, errorsOnly ? '' : 'sel')}${action('issues', '待查 ' + failed, errorsOnly ? 'sel' : '', failed ? '' : 'disabled')}</div>${action('retry', I('refresh', 15) + '重测待查项', 'link', failed ? '' : 'disabled')}</div></section>`;
+}
+
+export function diagnostics() {
+  const run = vm.diagnosticRun;
+  const head = run
+    ? action(
+        'stop',
+        I('close', 16) + (run.stopped ? '停止中…' : '停止检测'),
+        'btn white',
+        run.stopped ? 'disabled' : '',
+      )
+    : (previousRun ? `<span class="stamp">${previousRun}</span>` : '') +
+      btn('分流核验', 'diag:routes', 'routes', 'white') +
+      btn('选择范围', 'diag:scope', 'filter', 'white') +
+      btn('快速检测', 'diag:quick');
+  const first = !sites().some((t) => last(t.id));
+  const message = run
+    ? '停止后保留已完成的结果，未发出的请求将取消。'
+    : first
+      ? '快速检测覆盖 6 个代表网站、Web 出口和 DNS。'
+      : '色条显示本页最近 12 次检测，最右为最新一次';
+  const alert = proxyUnavailable
+    ? `<p class="bad-bg reason" role="alert">无法连接本机代理 ${mixedPort()}，已停止后续检测。请检查 Clash，网站保留上次结果。</p>`
+    : '';
+  return `<div class="diagPage">${pageTitle(head, chip(modeName(), 'neutral'))}${alert}${summary()}<div class="categories">${groups().map(category).join('')}</div>
+  <div class="explain between"><span>${I('info', 14)}${message}</span><span>仅检测网站入口，不验证登录、对话或播放</span></div>${otherTests()}</div>`;
+}
+
+// The selected node is a local comparison target only. Changing it never sends a request.
+const routing = { result: null, ref: '', diff: false, busy: false, error: '' };
+
+function routePanel() {
+  const nodes = vm.nodes.filter((n) => n.loaded);
+  if (routing.result?.version !== vm.net.profile_version) routing.result = null;
+  const selected =
+    nodes.find((n) => n.node_ref === routing.ref) ||
+    nodes.filter((n) => n.match).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] ||
+    nodes.find((n) => n.role) ||
+    nodes[0];
+  routing.ref = selected?.node_ref || '';
+  const choices = nodes
+    .map(
+      (n) =>
+        `<option value="${n.node_ref}" ${n === selected ? 'selected' : ''}>${h(n.source)} · ${h(n.display)}</option>`,
+    )
+    .join('');
+  const rows = (routing.result?.routes || []).map((r) => {
+    const lastHop = r.route?.chain.at(-1);
+    const same = lastHop && selected ? lastHop === selected.name : null;
+    return { ...r, lastHop, same };
+  });
+  const same = rows.filter((r) => r.same).length;
+  const diff = rows.filter((r) => r.same === false).length;
+  const unknown = rows.filter((r) => !r.lastHop).length;
+  const filtered = routing.diff && selected ? rows.filter((r) => r.same === false) : rows;
+  const table = filtered
+    .map(({ id, host, route, lastHop, same }) => {
+      const node = nodeFor(lastHop);
+      const status = !lastHop ? '未捕获' : same == null ? '已捕获' : same ? '一致' : '不同';
+      return `<details><summary>${product(id, 18)}
+      <span class="routeNode">${node ? flag(node.country) : ''}${lastHop ? h(shortNode(lastHop)) : '—'}</span>
+      <span class="${same == null ? 'dim' : same ? 'routeMatch' : 'routeDiff'}">${status}</span>${I('down', 14)}</summary>
+      <p>${h(host)}　${h(route?.rule)}</p><p>${h(route?.chain.join(' → ') || '未捕获本次连接，无法确认路径')}</p></details>`;
+    })
+    .join('');
+  const counts = selected ? `${same} 项一致 · ${diff} 项不同` : `${rows.length - unknown} 项已捕获`;
+  popup(
+    '分流核验',
+    `<div class="routeTools"><label>对照节点
+    <select id="routeTarget" ${nodes.length ? '' : 'disabled'}>${choices || '<option>无已载入节点</option>'}</select></label>
+    ${routing.busy ? '<button class="btn white" disabled>正在核验…</button>' : btn(rows.length ? '重新核验' : '开始核验', 'diag:route-check', 'routes')}</div>
+    <p class="routeHint">通过本机 ${mixedPort()} 核对日常分流，不切换节点。路径不同可能符合规则，不影响 IP 评分。</p>
+    ${routing.error ? `<p role="alert">${h(routing.error)}</p>` : ''}
+    <div role="status">${routing.busy ? '正在核对 18 项服务的实际连接路径…' : ''}</div>
+    ${
+      rows.length
+        ? `<div class="between routeStats"><span>${stamp(routing.result.checked_at)}　${counts} · ${unknown} 项未捕获</span>
+    ${selected ? `<button class="link" data-act="diag:route-diff" aria-pressed="${routing.diff}">${routing.diff ? '显示全部' : '只看差异'}</button>` : ''}</div>
+    <div class="routePaths">${table || '<p>没有已确认的路径差异</p>'}</div>`
+        : ''
+    }`,
+    'centered routeCheck',
+    '18 项服务 · 仅检查握手路径',
+  );
+  $('#routeTarget').onchange = (event) => {
+    routing.ref = event.target.value;
+    routing.diff = false;
+    routePanel();
+    $('#routeTarget').focus();
+  };
+}
+
+async function sampleRoutes() {
+  if (routing.busy) return;
+  const version = vm.net.profile_version;
+  Object.assign(routing, { busy: true, diff: false, error: '' });
+  routePanel();
+  try {
+    const data = await api('diagnose', { kind: 'routes' }, 40000);
+    routing.result = { ...data, version };
+  } catch (error) {
+    routing.error = error.message;
+  } finally {
+    routing.busy = false;
+    if ($('#dialog[open] #routeTarget')) routePanel();
+  }
+}
+
+function detail(t) {
+  const r = last(t.id),
+    [label, tone, why] = status(r),
+    path = r?.route?.chain || [];
+  const line = path.map((name) => {
+    if (name === 'DIRECT') return '直连';
+    const node = nodeFor(name);
+    return node ? flag(node.country) + h(node.display) : `<b>${h(readable(name))}</b>`;
+  }).join(I('next', 12));
+  const statusCode = r?.status ? 'HTTP ' + r.status + ' · ' : '';
+  const retry = r?.retry_after
+    ? Math.max(0, Math.ceil(r.retry_after - (Date.now() - Date.parse(r.checked_at)) / 1000))
+    : 0;
+  const stage = r && !r.available && r.stage && (!r.status || r.state === 'timeout') ? stages[r.stage] : '';
+  popup(
+    '网站检测详情',
+    `<section class="inspector">
+    <div class="s-head">${mark(t.id, 38)}${subline(h(t.name), h(t.host))}${chip(label, tone)}</div>
+    <div class="reason ${tone}-bg"><b>${statusCode}${label}${stage ? ' · ' + stage : ''}</b><p>${why}${retry ? ' 建议等待 ' + retry + ' 秒。' : ''}</p></div>
+    <div class="path"><div class="between"><h3>本次路径</h3>${path.length ? online('已捕获') : '<small>未捕获</small>'}</div>
+    <div class="hop">${I('monitor', 16)} 本机 ${mixedPort()} ${path.length ? I('next', 12) + line : ' · 暂无可确认的分流信息'}</div></div>
+    <div class="readouts">${pairs([
+      ['命中规则', text(r?.route?.rule)],
+      ['收到响应头', ms(r?.elapsed)],
+      ['最近检测', checkedTime(r?.checked_at)],
+    ])}</div>
+    <div class="oneHistory"><div class="between"><h3>本页最近 12 次</h3><small>早 → 晚</small></div>${ticks(t.id, 12, true)}</div>
+    <div class="inspectact">${btn((r ? '重测 ' : '检测 ') + h(t.name), 'diag:one:' + t.id, 'refresh', 'soft')}</div>
+    </section>`,
+    'drawer detailsDialog',
+  );
+}
+function infra() {
+  const web = last('web'),
+    dns = last('dns');
+  function card(key, name, icon, color, value, caption, fields) {
+    const row = last(key);
+    const query =
+      key === 'web' && web?.ip && !web.ip.includes(':')
+        ? choice('webQuery', 'IP 质量 ' + I('next', 14), 'link')
+        : '';
+    return `<section class="netitem"><div class="between"><h3>${ico(icon, color)}${name}</h3>${repeat('one:' + key, '检测' + name)}</div>
+      <strong>${row?.available ? h(value) : row ? '未取得结果' : '尚未检测'}</strong><small>${caption}</small>
+      ${pairs([...fields, ['最近响应', row ? stamp(row.checked_at) + ' · ' + ms(row.elapsed) : '—']])}
+      <div class="between"><small>近期连通性</small>${query}</div>${ticks(key, 36, true)}</section>`;
+  }
+  popup(
+    'Web 与 DNS',
+    `<div class="infraGrid">
+    ${card('web', 'Web 出口', 'globe', sky, web?.ip, '此站点的出口地址', [
+      ['检测路径', `${mixedPort()} → Cloudflare`],
+      ['所在地区', text(web?.country)],
+    ])}
+    ${card('dns', 'DNS 解析', 'network', '#0c987f', dns?.servers?.join('、'), '递归解析器的公网地址', [
+      ['查询域名', 'whoami.akamai.net'],
+      ['订阅模式', text(vm.net.dns.mode)],
+      ['配置上游', text(vm.net.dns.servers.join(' / '))],
+    ])}</div>
+    ${note('Web 出口只代表 Cloudflare 本次请求。递归出口可能因缓存或上游策略而变化。')}
+    <div class="btnrow">${choice('close', '返回', 'btn white')}${btn('检测两项', 'diag:both', 'refresh')}</div>`,
+    'centered infraDialog',
+    '仅保留本页记录，最多 36 次',
+  );
+}
+
+const svcNames = {
+  'google.com': 'Google 首页',
+  'google-204': 'Google 204',
+  'gstatic-204': 'Gstatic 204',
+  'google-search': 'Google 搜索',
+  accounts: 'Google 账号',
+  myaccount: '账号管理',
+  gmail: 'Gmail',
+  drive: 'Google Drive',
+  youtube: 'YouTube',
+  gemini: 'Gemini',
+  aistudio: 'AI Studio',
+  play: 'Google Play',
+  maps: 'Google Maps',
+};
+function google() {
+  const c = vm.status.check,
+    group = vm.status.google?.group || vm.status.ai.group,
+    list = c.services || [],
+    geo = c.geo || [];
+  const max = Math.max(1, ...list.map((s) => s.elapsed || 0));
+  const method = {
+    'clash-api': '组内选择',
+    preferred: '回退至偏好节点',
+    'first-us': '回退至美国节点',
+    'first-node': '回退至首节点',
+  }[c.method];
+  const history = vm.status.history
+    .map(
+      (r, i) =>
+        `<div title="${h(r.issues?.join('、'))}"><span>${stamp(r.ts)}</span><span>${r.node ? nodeTag(r.node) : '—'}</span>${r.ip ? choice('history-' + i, h(r.ip), 'link') : '—'}<span class="${r.ok || r.reference_only ? '' : 'failed'}">${r.services.filter((s) => s.ok).length}/${r.services.length} ${googleOutcome(r)}</span></div>`,
+    )
+    .join('');
+  const src = geo.map((g) => [h(g.source), text([g.country, g.city].filter(Boolean).join(' · '))]);
+  const reasons = [...(c.issues || []), ...(c.geo_errors || [])]
+    .map((e) => `<p class="failed">${h(e)}</p>`)
+    .join('');
+  popup(
+    'Google 专项',
+    `<section class="gout"><div class="between"><h3>${c.node ? nodeTag(c.node) : '—'}</h3>${choice('query', '查询 IP 质量 ' + I('next', 14), 'link')}</div>
+ <div class="between"><strong>${text(c.ip)}</strong>${!c.last_at ? '尚未检测' : chip(googleOutcome(c), c.ok && !c.reference_only ? 'good' : 'warm')}</div>
+ <small>上次检测　${stamp(c.last_at)} ${method ? ' · ' + method : ''}${c.retried ? ' · 已重试' : ''}</small>
+ <div class="googleSelection"><small>当前选择</small>${I('google', 15)} ${h(readable(group))} ${I('next', 12)} ${nodeTag(resolve(group).target)}</div>
+ ${src.length ? `<details><summary>地理来源 · ${src.length}</summary>${pairs(src)}</details>` : ''}</section>${reasons}
+ <div class="between listTitle"><h3>服务响应时间</h3>${list.length ? chip(list.filter((s) => s.ok).length + ' / ' + list.length + ' 通过', list.every((s) => s.ok) ? 'good' : 'warm') : ''}</div>
+ <div class="gladder">${list.map((s) => `<div><span class="googleService">${mark(s.name, 16, 'monitor')}${h(svcNames[s.name] || s.name)}</span>${fill((100 * (s.elapsed || 0)) / max, s.ok ? sky : '#d84456')}${ms(s.elapsed)}<small class="${s.ok ? '' : 'failed'}">${I(s.ok ? 'check' : 'close', 13)} ${h(s.status) || '—'}</small></div>`).join('') || '<small>暂无检测记录</small>'}</div>
+ <details class="glog" open><summary>检测记录 <small>最近 36 次</small></summary>${history || '<small>暂无记录</small>'}</details>
+ <div class="btnrow"><small>沿用原有 Telegram 通知设置</small>${vm.status.checking ? '<button disabled class="btn">检测中…</button>' : btn('运行专项', 'diag:check')}</div>`,
+    'centered googleDialog',
+    `${vm.status.config.monitor_schedule?'每天 '+vm.status.config.monitor_schedule:'自动检测未启用'} · 临时内核单节点检测`,
+  );
+}
+
+function selectPreset(key) {
+  preset = key;
+  selection = new Set(
+    key === 'none'
+      ? []
+      : key === 'issues'
+        ? failures().map((t) => t.id)
+        : [
+            ...sites()
+              .filter((t) => key === 'all' || t.quick)
+              .map((t) => t.id),
+            ...baseChecks,
+          ],
+  );
+}
+function picker() {
+  const toggle = (key, label, selected, part = false, css = '') =>
+    action(
+      key,
+      box(selected, part) + label,
+      'opt ' + css + (selected ? ' chosen' : ''),
+      `role="checkbox" aria-checked="${part ? 'mixed' : selected}"`,
+    );
+  const cats = groups()
+    .map((name, i) => {
+      const list = members(name),
+        len = list.filter((t) => selection.has(t.id)).length;
+      return `<section class="catselect"><div class="between">${toggle('category:' + i, h(name), len === list.length, !!len && len < list.length, 'otype')}<small>${len} / ${list.length}</small></div>
+     <div class="checks">${list.map((t) => toggle('toggle:' + t.id, mark(t.id, 17) + h(t.name), selection.has(t.id), false, 'sitecheck')).join('')}</div></section>`;
+    })
+    .join('');
+  const options = [
+    ['all', '全部选择'],
+    ['quick', '快速检测'],
+    ['issues', '仅待查'],
+    ['none', '全部清除'],
+  ]
+    .map(([k, name]) =>
+      action(
+        'preset:' + k,
+        name,
+        preset === k ? 'selected' : '',
+        k === 'issues' && !failures().length ? 'disabled' : '',
+      ),
+    )
+    .join('');
+  const m = baseChecks.filter((k) => selection.has(k)).length;
+  popup(
+    '选择检测范围',
+    `<div class="rangeacts">${options}</div><div class="pickcats">${cats}</div>
+  <div class="extra"><h3>附加检查</h3><div>${toggle('toggle:web', 'Web 出口', selection.has('web'))}${toggle('toggle:dns', 'DNS 解析', selection.has('dns'))}</div></div>
+  ${note('Google 专项单独运行。网站检测仅在本页留存，不发送通知。')}
+  <div class="btnrow">${subline('已选 ' + (selection.size - m) + ' 个网站' + (m ? ' + ' + m + ' 项检查' : ''), '最多同时检测 4 项')}${action('start', I('pulse', 17) + '开始检测', 'btn primary', selection.size ? '' : 'disabled')}</div>`,
+    'centered rangeDialog',
+    `经本机 Clash ${mixedPort()}，按当前模式访问所选网站`,
+  );
+}
+
+async function runChecks(keys, render) {
+  if (vm.diagnosticRun || vm.batch || vm.latencyPending.size || !keys.length)
+    return toast('已有检测运行或未选择目标');
+  $('#dialog').close();
+  errorsOnly = false;
+  if (keys.some(site)) proxyUnavailable = false;
+  const run = {
+    pending: new Set(keys),
+    active: new Set(),
+    total: keys.length,
+    done: 0,
+    stopped: false,
+    skipped: 0,
+  };
+  vm.diagnosticRun = run;
+  const update = () => {
+    if (vm.view === 'diagnostics') render();
+  };
+  async function worker() {
+    while (!run.stopped && run.pending.size) {
+      const key = run.pending.values().next().value;
+      run.pending.delete(key);
+      run.active.add(key);
+      let result;
+      try {
+        result = await api('diagnose', { kind: key });
+      } catch (error) {
+        result = {
+          ok: false,
+          available: false,
+          state: error.status === 409 ? 'busy' : 'unknown',
+          checked_at: new Date().toISOString(),
+        };
+      }
+      run.active.delete(key);
+      if (result.state === 'proxy') {
+        proxyUnavailable = true;
+        run.localError = true;
+        run.stopped = true;
+        run.skipped++;
+      } else if (result.skipped) run.skipped++;
+      else {
+        const history = (vm.diagnoses[key] ??= []);
+        history.push(result);
+        if (history.length > 36) history.shift();
+      }
+      run.done++;
+      update();
+    }
+  }
+  try {
+    const workers = Array.from({ length: Math.min(4, keys.length) }, worker);
+    update();
+    await Promise.all(workers);
+  } finally {
+    vm.diagnosticRun = null;
+    previousRun = `${run.localError ? `${mixedPort()} 不可用` : run.stopped ? '已停止' : '本轮'} · ${run.done - run.skipped}/${run.total} 项${run.skipped && !run.localError ? ' · ' + run.skipped + ' 项限流跳过' : ''} · ${stamp(Date.now(), true)}`;
+    update();
+  }
+  if (vm.view === 'diagnostics' && !$('#dialog').open && !run.stopped) {
+    if (keys.every((k) => baseChecks.includes(k))) return infra();
+    if (keys.length === 1 && !run.skipped) return detail(site(keys[0]));
+  }
+  toast(run.localError ? `无法连接本机 ${mixedPort()}，已停止后续检测` : previousRun);
+}
+
+export async function diagnosticAction(command, render, refresh) {
+  const [, key, id] = command.split(':');
+  if (key === 'stop' && vm.diagnosticRun) {
+    vm.diagnosticRun.stopped = true;
+    render();
+    return;
+  }
+  if (vm.diagnosticRun) return toast('检测进行中');
+  switch (key) {
+    case 'routes':
+      return routePanel();
+    case 'route-check':
+      return sampleRoutes();
+    case 'route-diff':
+      routing.diff = !routing.diff;
+      return updateDialog(routePanel);
+    case 'scope':
+      selectPreset('quick');
+      return picker();
+    case 'quick':
+    case 'all':
+    case 'retry':
+      selectPreset(key === 'retry' ? 'issues' : key);
+      return runChecks([...selection], render);
+    case 'start':
+      return runChecks([...selection], render);
+    case 'one':
+      return runChecks([id], render);
+    case 'both':
+      return runChecks(baseChecks, render);
+    case 'group':
+      return runChecks(
+        members(groups()[+id]).map((t) => t.id),
+        render,
+      );
+    case 'preset':
+      selectPreset(id);
+      return updateDialog(picker);
+    case 'toggle':
+      preset = null;
+      selection.has(id) ? selection.delete(id) : selection.add(id);
+      return updateDialog(picker);
+    case 'category': {
+      preset = null;
+      const group = members(groups()[+id]);
+      const remove = group.every((t) => selection.has(t.id));
+      group.forEach((t) => (remove ? selection.delete(t.id) : selection.add(t.id)));
+      return updateDialog(picker);
+    }
+    case 'show':
+    case 'issues':
+      errorsOnly = key === 'issues';
+      return render();
+    case 'detail':
+      return detail(site(id));
+    case 'infra':
+      return infra();
+    case 'google':
+      return google();
+    case 'check':
+      $('#dialog').close();
+      await api('check', {});
+      return refresh(true);
+  }
+}
