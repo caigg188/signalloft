@@ -11,7 +11,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import local, usage_meter as meter
-from .usage_candidate import Candidate
+from .usage_attribution import Attribution
 
 DAY = 24 * meter.HOUR
 
@@ -158,7 +158,7 @@ class Comparison:
         self.directory = path.parent.stat()
         self.data = data
         self.marker = None
-        self.candidate = Candidate()
+        self.candidate = Attribution()
         self.checks = Checks()
         self.next_save = 0
         self.last_cpu = None
@@ -221,7 +221,7 @@ class Comparison:
                 if json.loads(self.marker.read_text()).get("directory") == str(self.path.parent):
                     self.marker.unlink()
 
-    def observe(self, wall, prev, cur, data, index, old, old_ns, lookups, lookup_ns):
+    def observe(self, wall, prev, cur, data, index, old, old_ns, lookups, lookup_ns, *, measured=None):
         doc = self.data
         if doc["status"] == "armed":
             if not 0 <= wall - doc["armed"] <= 15 * 60_000:
@@ -251,11 +251,11 @@ class Comparison:
         if lookups:
             costs["lookups"] = costs.get("lookups", 0) + 1
             costs["lookup_wall_ns"] = costs.get("lookup_wall_ns", 0) + lookup_ns
-        if old is None or prev.wall < doc["start"]:
+        if (old is None and measured is None) or prev.wall < doc["start"]:
             self.cut()
             doc["resets"] += 1
         else:
-            self.compare(prev, cur, data, index, old, old_ns, lookups[0] if lookups else {})
+            self.compare(prev, cur, data, index, old, old_ns, lookups[0] if lookups else {}, measured)
             doc["intervals"] += 1
             doc["observed_ms"] += cur.wall - prev.wall
         if wall == doc["end"]:
@@ -267,12 +267,20 @@ class Comparison:
             self.next_save = wall + (30_000 if not self.next_save else 300_000)
         return doc["status"] == "running"
 
-    def compare(self, prev, cur, data, index, old, old_ns, names):
+    def compare(self, prev, cur, data, index, old, old_ns, names, measured):
+        # Run only the other algorithm here. A failure must not affect the writer.
+        start = time.thread_time_ns()
+        if measured is None:
+            result = self.candidate.measure(prev, cur, audit=True)
+            new_ns = time.thread_time_ns() - start
+            pending = self.candidate.pending
+        else:
+            old, _ = meter.changes(prev, cur)
+            old_ns = time.thread_time_ns() - start
+            result, new_ns, pending = measured
         start = time.thread_time_ns()
         raw = {(r["id"], r["start"]): r for r in data.get("connections") or []
                if isinstance(r, dict) and isinstance(r.get("id"), str) and isinstance(r.get("start"), str)}
-        result = self.candidate.measure(prev, cur, raw)
-        new_ns = time.thread_time_ns() - start
         values = {"old": [], "new": []}
         for i, seen in enumerate(result.observed):
             budget = cur.totals[i] - prev.totals[i]
@@ -304,19 +312,16 @@ class Comparison:
             updates[key] = total
         bucket.update(updates)
         costs = self.data["costs"]
-        pending = self.candidate.pending
         extra = (sys.getsizeof(pending) + sum(sys.getsizeof(items) + sum(map(sys.getsizeof, items))
                                              for items in pending.values()))
         # Container sizes at the same point in each frame. Shared strings, metadata,
         # integer contents and the separate audit verifier are excluded.
         old_size = _parts_size(old)
-        new_size = (_parts_size(result.parts) + extra + sys.getsizeof(raw) + sys.getsizeof(result.rows)
-                    + sys.getsizeof(result.transfers) + sum(map(sys.getsizeof, raw))
-                    + sum(sys.getsizeof(pair) + sys.getsizeof(pair[0]) for pair in result.rows.values())
+        new_size = (_parts_size(result.parts) + extra + sys.getsizeof(result.transfers)
                     + sum(map(sys.getsizeof, result.transfers)))
         for field, count in (("old_buffers_peak", old_size), ("new_buffers_peak", new_size),
                              ("pending_peak", extra), ("pending_clients_peak", len(pending))):
             costs[field] = max(costs.get(field, 0), count)
         for field, n in (("old_ns", old_ns), ("new_ns", new_ns),
-                         ("audit_ns", time.thread_time_ns() - start - new_ns)):
+                         ("audit_ns", time.thread_time_ns() - start)):
             costs[field] = costs.get(field, 0) + n

@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 
 from . import clash_api, network, usage_meter as meter, usage_store as history
 from .app_icons import AppIcons
+from .usage_attribution import Attribution
 from .usage_compare import Comparison
 from .config import history_db_path, mixed_port
 
@@ -40,10 +41,14 @@ class Usage:
         self.next_index = self.next_helper = self.next_nic = self.next_ports = 0
         self.next_flush = self.next_prune = 0
         self.write_error = False
+        self.attribution = None if config.get("usage_algorithm") == "legacy" else Attribution()
+        self.reassigned = 0
         self.trial = None
         self.reset()
 
     def reset(self):
+        if self.attribution:
+            self.attribution.pending.clear()
         if self.trial:
             self.trial.cut()
         self.generation += 1
@@ -76,10 +81,13 @@ class Usage:
                 raise
             if now >= self.next_prune:
                 self.next_prune = now + history.DAY
+            self.reassigned += self.batch.reassigned
             self.batch = history.Batch()
             self.write_error = False
             self.labels = defaultdict(set, {k: v for k, v in self.labels.items() if k[0] >= now - now % meter.HOUR})
         self.next_flush = now + 30000
+        if self.attribution:
+            self.attribution.pending.clear()
         if self.trial:
             self.trial.cut()
 
@@ -118,6 +126,7 @@ class Usage:
             new = body if action == "settings" else self.settings
             history.update_config(self.path, new, body.get("dimension"))
             self.settings = new
+            self.reassigned = 0
             if action == "clear" or not all(new.values()):
                 self._end_trial(erase=True)
             if action == "clear":
@@ -151,6 +160,9 @@ class Usage:
                 raise OSError
             status = {"settings": self.settings, "write_error": self.write_error,
                       "clash_online": self.previous is not None, "nic_online": bool(self.interfaces)}
+            if scope == "clash" and not rank:
+                status["algorithm"] = "v2" if self.attribution else "legacy"
+                status["reassigned_app_bytes"] = self.reassigned
         return {"ok": True, **status, **history.query(self.path, millis(), period, scope, **options)}
 
     def app_icons(self, raw):
@@ -233,17 +245,30 @@ class Usage:
                 self.next_helper = now + 5
             elif not current:
                 self.tried = set()
-            parts, old_ns = None, 0
+            old_parts, old_ns, measured = None, 0, None
             if current and meter.continuous(previous, current, 6):
                 before = time.thread_time_ns() if self.trial else 0
-                parts, conflict = meter.changes(previous, current)
-                if self.trial:
-                    old_ns = time.thread_time_ns() - before
+                if self.attribution:
+                    result = self.attribution.measure(previous, current, audit=bool(self.trial))
+                    if self.trial:
+                        measured = result, time.thread_time_ns() - before, self.attribution.pending
+                    parts, conflict = result.parts, result.conflict
+                    if result.transfers and settings["apps"] and settings["helper"]:
+                        hour = wall - wall % meter.HOUR
+                        if not self.batch.assign_apps(hour, result.transfers, self.labels):
+                            log.warning("Discarded unmatched app transfers in current usage batch")
+                else:
+                    old_parts, conflict = meter.changes(previous, current)
+                    if self.trial:
+                        old_ns = time.thread_time_ns() - before
+                    parts = old_parts
                 self.batch.add(previous.wall, wall, parts, settings, self.labels, conflict)
+            elif self.attribution:
+                self.attribution.pending.clear()
             if self.trial:
                 try:
                     if not self.trial.observe(wall, previous, current, data, self.index,
-                                              parts, old_ns, lookups, lookup_ns):
+                                              old_parts, old_ns, lookups, lookup_ns, measured=measured):
                         self.trial = None
                 except Exception as exc:
                     # Diagnostic failure must never invalidate the real frame or its batch.

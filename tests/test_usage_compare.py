@@ -1,5 +1,6 @@
 import datetime as dt
 import json
+import sqlite3
 import tempfile
 import unittest
 from collections import Counter
@@ -25,6 +26,116 @@ def row(rx=0, tx=0, *, name="private-id", port="45701", start=1, inner=False,
 
 def snapshot(down, up, *entries):
     return {"downloadTotal": down, "uploadTotal": up, "connections": list(entries)}
+
+
+class WriterTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        cfg = {"paths": {"state_dir": str(self.root)}}
+        service = self.service = usage.Usage(cfg, StateStore(cfg))
+        db.initialize(service.path)
+        db.update_config(service.path, ALL, None)
+        self.enterContext(patch.object(usage, "millis", side_effect=lambda: START + self.t * 1000))
+        self.enterContext(patch.object(usage.time, "monotonic", side_effect=lambda: 100 + self.t))
+        self.enterContext(patch.object(m, "physical_ports", return_value={}))
+        self.enterContext(patch.object(m, "load_index", return_value=INDEX))
+        self.request = self.enterContext(patch.object(usage.clash_api, "request_with_session"))
+        self.lookup = self.enterContext(patch.object(m, "client_processes", return_value={"45701": "Client"}))
+        self.tick(0, 0, 0)
+
+    def tick(self, t, down, up, *rows, session="A"):
+        self.t = t
+        self.request.return_value = snapshot(down, up, *rows), session
+        self.service.tick()
+
+    def report(self):
+        return self.service.report("range=day", False)
+
+    def test_default_writer_moves_only_matching_app_bytes_even_on_idle_confirmation(self):
+        svc = self.service
+        with patch.object(m, "changes", side_effect=AssertionError("unexpected legacy accounting")):
+            for t in (2, 4, 6, 8):
+                n = min(t, 6)
+                self.tick(t, 12*n, 3*n, row(10*n, 2*n), row(2*n, n, name="b", node="DIRECT", port="45702"),
+                          row(20*n, n, name="dns", port="", inner=True))
+        self.assertEqual((self.request.call_count, self.lookup.call_count), (5, 1))
+        self.assertEqual(self.report()["reassigned_app_bytes"], 0)
+        svc.flush(START+8000)
+        report = self.report()
+        self.assertEqual((report["algorithm"], report["conflicts"], report["reassigned_app_bytes"]), ("v2", 0, 72))
+        self.assertCountEqual(report["meters"], [{"id": "s:private-source", "down": 60, "up": 12},
+                                                 {"id": m.DIRECT, "down": 12, "up": 6}])
+        for rank in report["ranks"].values():
+            self.assertEqual((rank["down"], rank["up"]), (72, 18))
+        self.assertEqual(report["ranks"]["site"]["identified"], 90)
+        self.assertEqual(report["ranks"]["app"]["rows"], [
+            {"name": "Client", "parts": [{"id": "s:private-source", "down": 60, "up": 12}]},
+            {"name": "", "parts": [{"id": m.DIRECT, "down": 12, "up": 6}]}])
+        svc.change("clear", {"dimension": "app", "confirm": True})
+        self.assertEqual(self.report()["reassigned_app_bytes"], 0)
+        self.assertFalse(self.report()["ranks"]["app"]["rows"])
+
+    def test_direction_conflict_trial_and_lost_commit_ack_do_not_duplicate_transfers(self):
+        svc = self.service
+        svc.trial = compare.Comparison(self.root / "comparison.json", {"status": "armed", "armed": START})
+        self.tick(2, 0, 0)
+        self.tick(4, 100, 10, row(100, 12, start=3000))
+        self.tick(6, 105, 13, row(105, 15, start=3000, process="Client"))
+        self.assertEqual(compare.summary(svc.trial.data)["new"]["app"], 108)
+        commit = svc.batch.commit
+        def lost(*args, **kwargs):
+            commit(*args, **kwargs)
+            raise sqlite3.OperationalError("lost ack")
+        with patch.object(svc.batch, "commit", side_effect=lost), self.assertRaises(sqlite3.OperationalError):
+            svc.flush(START+6000)
+        svc.flush(START+6001)
+        report = self.report()
+        self.assertEqual((report["conflicts"], report["reassigned_app_bytes"]), (1, 100))
+        apps = report["ranks"]["app"]
+        self.assertEqual((apps["down"], apps["up"], apps["identified"]), (105, 13, 108))
+        self.assertEqual(apps["rows"][1]["parts"], [{"id": m.UNKNOWN, "down": 0, "up": 10}])
+
+    def test_flush_session_change_and_disabled_helper_never_relabel_history(self):
+        svc = self.service
+        self.tick(2, 10, 0, row(10))
+        svc.flush(START+2000)
+        self.assertFalse(svc.attribution.pending)
+        self.tick(4, 20, 0, row(20))
+        self.tick(6, 20, 0, row(20), session="B")
+        self.tick(8, 25, 0, row(25, process="Client"), session="B")
+        svc.change("settings", dict(ALL, helper=False))
+        self.tick(10, 25, 0, row(25))
+        self.tick(12, 30, 0, row(30))
+        self.tick(14, 30, 0, row(30, process="Client"))
+        svc.flush(START+14000)
+        apps = self.report()["ranks"]["app"]
+        self.assertEqual((apps["down"], apps["identified"]), (30, 5))
+
+    def test_legacy_diagnostic_failure_does_not_interrupt_the_writer(self):
+        svc = self.service
+        svc.trial = compare.Comparison(self.root / "comparison.json", {"status": "armed", "armed": START})
+        self.tick(2, 0, 0)
+        with patch.object(m, "changes", side_effect=ValueError), self.assertLogs("signalloft.usage"):
+            self.tick(4, 10, 3, row(10, 3, start=3000))
+        self.assertIsNone(svc.trial)
+        self.tick(6, 10, 3, row(10, 3, start=3000, process="Client"))
+        svc.flush(START+6000)
+        self.assertEqual(self.report()["reassigned_app_bytes"], 13)
+
+    def test_transfer_is_atomic_scoped_to_route_and_respects_hourly_label_cap(self):
+        batch, labels = self.service.batch, self.service.labels
+        batch.dim[START, "app", "", "direct"] = [100, 20]
+        batch.dim[START, "app", "", "unknown"] = [2, 1]
+        valid = ("k", "direct", "Client", 60, 10)
+        for invalid in (("k2", "direct", "Other", 41, 0), ("k3", "unknown", "Other", 0, 2)):
+            self.assertFalse(batch.assign_apps(START, [valid, invalid], labels))
+        self.assertFalse(batch.assign_apps(START + m.HOUR, [valid], labels))
+        self.assertEqual((len(batch.dim), batch.reassigned), (2, 0))
+        self.assertFalse(labels[START, "app"])
+        labels[START, "app"].update(str(i) for i in range(192))
+        self.assertTrue(batch.assign_apps(START, [valid], labels))
+        self.assertEqual(batch.dim[START, "app", "", "direct"], [40, 10])
+        self.assertEqual(batch.dim[START, "app", m.OTHER, "direct"], [60, 10])
 
 
 class ComparisonTest(unittest.TestCase):
@@ -91,7 +202,8 @@ class ComparisonTest(unittest.TestCase):
     def test_no_retro_for_ambiguous_disappeared_reused_or_moved_socket(self):
         for next_rows in ((), (row(10, name="other", start=3000),),
                           (row(10, start=3000),), (row(10, port="45702"),),
-                          (row(10), row(0, name="duplicate-port")), (row(10), row(10)), (row(1),)):
+                          (row(10), row(0, name="duplicate-port")), (row(10), row(10)), (row(1),),
+                          (row(10), row(name="duplicate"), row(name="duplicate"))):
             with self.subTest(case=str(next_rows)[:100]):
                 self.new()
                 self.sample(2, 10, 0, row(10))
@@ -178,8 +290,8 @@ class ComparisonTest(unittest.TestCase):
             self.assertEqual(json.loads(self.path.read_text())["status"], "complete")
             self.assertEqual(self.trial.data["observed_ms"], 4000)
 
-    def test_failed_or_cleared_comparison_never_replaces_official_history(self):
-        cfg = {"paths": {"state_dir": str(self.root)}}
+    def test_failed_or_cleared_comparison_never_replaces_legacy_history(self):
+        cfg = {"paths": {"state_dir": str(self.root)}, "usage_algorithm": "legacy"}
         service = usage.Usage(cfg, StateStore(cfg))
         db.initialize(service.path)
         db.update_config(service.path, ALL, None)
@@ -198,7 +310,9 @@ class ComparisonTest(unittest.TestCase):
             self.assertEqual(next(iter(service.trial.data["hours"].values()))["new_up"]["unknown"], 0)
             service.flush(START+t*1000)
             def official():
-                return {r["id"]: r["up"] for r in service.report("range=day", False)["meters"]}
+                report = service.report("range=day", False)
+                self.assertEqual((report["algorithm"], report["reassigned_app_bytes"]), ("legacy", 0))
+                return {r["id"]: r["up"] for r in report["meters"]}
             self.assertEqual(official()[m.UNKNOWN], 300)
             service.change("clear", {"dimension": "app", "confirm": True})
             self.assertIsNone(service.trial)

@@ -6,7 +6,7 @@ import ipaddress
 import os
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -183,6 +183,7 @@ class Connection:
     site: str
     app: str
     port: str
+    inner: bool = False
 
 
 @dataclass
@@ -228,17 +229,20 @@ def frame(data, wall, mono, session, settings, index, prev=None, helpers=None, *
         if settings["apps"]:
             port = client_port(meta, inbound) if settings["helper"] else ""
             app = native_app(meta) or (old.app if old and port == old.port else "")
-        candidates.append((key, Connection(pair, route, node, group, site, app, port)))
+        candidates.append((key, Connection(pair, route, node, group, site, app, port, meta.get("type") == "Inner")))
     counts = Counter(c.port for _, c in candidates if c.port)
     ids = Counter(k for k, _ in candidates)
     for key, c in candidates:
         if ids[key] != 1:
             continue
         # Helper results are tied to a specific ID AND the socket on both sides of lsof.
-        if helpers and c.port and counts[c.port] == 1 and not c.app and key in prior:
+        if c.port and counts[c.port] != 1:
+            # Include ambiguous IDs in this check even though they are omitted from live.
+            c = replace(c, port="")
+        if helpers and c.port and not c.app and key in prior:
             name = helpers.get((key, c.port))
             if name and prior[key].port == c.port:
-                c = Connection(c.totals, c.route, c.node, c.group, c.site, name, c.port)
+                c = replace(c, app=name)
         cur.live[key] = c
     return cur
 

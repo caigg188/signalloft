@@ -1,4 +1,4 @@
-"""Candidate attribution. Only the comparison consumes its output."""
+"""Reconcile a continuous pair of Clash snapshots and track unlabelled app bytes."""
 from __future__ import annotations
 
 from collections import Counter
@@ -10,22 +10,22 @@ from . import usage_meter as meter
 @dataclass
 class Interval:
     parts: list
-    # Per direction: candidate bytes observed before reconciliation, including Inner separately.
+    # Per direction, before reconciliation. Inner observations are separate.
     observed: list
     inner: list
+    conflict: bool
     # Only eligible for transfer from the unlabelled app bucket of the SAME open batch.
     transfers: list
     # In-memory detail for checking both methods against the same observations.
     rows: dict
 
 
-class Candidate:
+class Attribution:
     def __init__(self):
         self.pending = {}
 
-    def measure(self, prev, cur, raw):
+    def measure(self, prev, cur, *, audit=False):
         """Requires consecutive frames. Never allocate an unobserved byte to an app or site."""
-        counts = Counter(c.port for c in cur.live.values() if c.port)
         parts = [Counter(), Counter()]
         inner = [0, 0]
         rows = {}
@@ -43,10 +43,10 @@ class Candidate:
             if old:
                 rx -= old.totals[0]
                 tx -= old.totals[1]
-            internal = (raw[key].get("metadata") or {}).get("type") == "Inner"
-            valid = (same_hour and not internal and c.port and counts[c.port] == 1
-                     and rx >= 0 and tx >= 0 and c.port.isascii() and 0 < int(c.port) <= 65535)
-            if valid and old and c.port == old.port and key in self.pending:
+            # frame() retains a port only for a unique, eligible local socket.
+            valid = (same_hour and not c.inner and c.port and rx >= 0 and tx >= 0
+                     and c.port.isascii() and 0 < int(c.port) <= 65535)
+            if valid and old and c.port == old.port and c.route == old.route and key in self.pending:
                 for at, down, up in self.pending[key]:
                     if cur.mono - at > 8:
                         continue
@@ -57,8 +57,9 @@ class Candidate:
             if rx <= 0 and tx <= 0:
                 continue
             delta = max(0, rx), max(0, tx)
-            rows[key] = (delta, internal)
-            if internal:
+            if audit:
+                rows[key] = (delta, c.inner)
+            if c.inner:
                 # Some internal trackers never advance the global counters. Others may:
                 # any corresponding budget remains unattributed, never deducted from totals.
                 inner[0] += delta[0]
@@ -72,9 +73,11 @@ class Candidate:
                 pending.setdefault(key, []).append((cur.mono, *delta))
 
         observed = [p.total() for p in parts]
+        conflict = False
         for i, part in enumerate(parts):
             budget = cur.totals[i] - prev.totals[i]
             if observed[i] > budget:
+                conflict = True
                 part.clear()
                 # Never give a label to an observation discarded because of a conflict.
                 for entries in pending.values():
@@ -84,4 +87,4 @@ class Candidate:
             if budget > part.total():
                 part[meter.UNKNOWN, "", "", "", ""] += budget - part.total()
         self.pending = pending
-        return Interval(parts, observed, inner, transfers, rows)
+        return Interval(parts, observed, inner, conflict, transfers, rows)

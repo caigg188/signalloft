@@ -58,10 +58,20 @@ def update_config(path, settings, clear):
             db.execute("DELETE FROM usage_dim WHERE dim=?", (clear,))
 
 
+def _label(labels, hour, dim, value):
+    seen = labels[hour, dim]
+    if value and value not in seen:
+        if len(seen) >= (512 if dim == "site" else 192):
+            return OTHER
+        seen.add(value)
+    return value
+
+
 class Batch:
     def __init__(self):
         self.hours = {}
         self.dim = defaultdict(lambda: [0, 0])
+        self.reassigned = 0
         self.token = uuid.uuid4().hex
 
     def add(self, start, end, parts, settings, labels, conflict=False, meter=""):
@@ -84,13 +94,37 @@ class Batch:
                         if d in ("site", "app"):
                             if not settings[d + "s"]:
                                 continue
-                            seen = labels[hour, d]
-                            if value and value not in seen:
-                                if len(seen) >= (512 if d == "site" else 192):
-                                    value = OTHER
-                                else:
-                                    seen.add(value)
+                            value = _label(labels, hour, d, value)
                         self.dim[hour, d, value, route][i] += n
+
+    def assign_apps(self, hour, transfers, labels):
+        """Move previously accepted bytes within this batch, before adding the new interval."""
+        debits = defaultdict(lambda: [0, 0])
+        for _, route, app, down, up in transfers:
+            if not app or down < 0 or up < 0:
+                return False
+            if down or up:
+                pair = debits[hour, "app", "", route]
+                pair[0] += down
+                pair[1] += up
+        # Validate the whole set before changing counters or consuming label slots.
+        for key, (down, up) in debits.items():
+            available = self.dim.get(key, (0, 0))
+            if down > available[0] or up > available[1]:
+                return False
+        for key, (down, up) in debits.items():
+            pair = self.dim[key]
+            pair[0] -= down
+            pair[1] -= up
+            if not any(pair):
+                del self.dim[key]
+            self.reassigned += down + up
+        for _, route, app, down, up in transfers:
+            if down or up:
+                pair = self.dim[hour, "app", _label(labels, hour, "app", app), route]
+                pair[0] += down
+                pair[1] += up
+        return True
 
     def commit(self, path, now, prune=False):
         """Single writer. Token and deltas commit together, even if the caller retries."""
