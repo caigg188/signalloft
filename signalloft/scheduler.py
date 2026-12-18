@@ -18,7 +18,7 @@ log = logging.getLogger("signalloft.scheduler")
 class Scheduler:
     def __init__(self, config: dict, store: StateStore, refresher: RefreshManager,
                  ruleset_manager: RuleSetManager | None = None, *, reminders: Reminders | None = None, logs=None,
-                 ip_history=None, exits=None):
+                 ip_history=None, exits=None, site_diagnostics=None, site_runner=None):
         self.config = config
         self.store = store
         self.refresher = refresher
@@ -26,6 +26,8 @@ class Scheduler:
         self.logs = logs
         self.ip_history = ip_history
         self.exits = exits
+        self.site_diagnostics = site_diagnostics
+        self.site_runner = site_runner
         self._next_prune = 0
         self.ruleset_manager = ruleset_manager or RuleSetManager(config, store)
         self._stop = threading.Event()
@@ -66,6 +68,11 @@ class Scheduler:
                 self.exits.tick()
             except (sqlite3.Error, OSError):
                 log.warning("Exit update storage unavailable")
+        if self.site_diagnostics and self.site_runner:
+            try:
+                self.site_diagnostics.tick(self.site_runner)
+            except (sqlite3.Error, OSError):
+                log.warning("Site diagnostics storage unavailable")
         if not load_sources(self.config) and not self.store.state.get("profile", {}).get("sources"):
             return
         if self.ruleset_manager.due() and not self.ruleset_manager.running:

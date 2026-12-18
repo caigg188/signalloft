@@ -58,11 +58,49 @@ const stages = {
   headers: '等待响应头',
   body: '读取响应',
 };
-const sites = () => vm.net.sites || [];
+const sites = () => vm.siteDiagnostics?.sites || vm.net?.sites || [];
 const groups = () => [...new Set(sites().map((t) => t.group))];
 const members = (group) => sites().filter((t) => t.group === group);
 const site = (key) => sites().find((t) => t.id === key);
 const failures = () => sites().filter((t) => last(t.id) && !last(t.id).available);
+const intervalNames = { 30: '每 30 分钟', 60: '每小时', 120: '每 2 小时', 360: '每 6 小时' };
+const intervalName = (minutes) => intervalNames[minutes] || `每 ${minutes} 分钟`;
+
+export function applyDiagnostics(snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.sites)) return;
+  vm.siteDiagnostics = snapshot;
+  const known = new Set(snapshot.sites.map((t) => t.id));
+  for (const t of snapshot.sites) {
+    const rows = snapshot.history?.[t.id];
+    vm.diagnoses[t.id] = Array.isArray(rows) ? rows : [];
+  }
+  for (const key of Object.keys(vm.diagnoses)) {
+    if (key !== 'web' && key !== 'dns' && !known.has(key)) delete vm.diagnoses[key];
+  }
+}
+
+function spacingText(minutes, count) {
+  if (!count) return '—';
+  const seconds = (minutes * 60) / count;
+  return seconds >= 90 ? `${Math.round(seconds / 60)} 分钟` : `${Math.round(seconds)} 秒`;
+}
+
+function ageText(value) {
+  const when = Date.parse(value);
+  if (!Number.isFinite(when)) return '';
+  const elapsed = Math.max(0, Date.now() - when);
+  const text =
+    elapsed < 60000
+      ? '刚刚'
+      : elapsed < 3600000
+        ? `${Math.max(1, Math.floor(elapsed / 60000))} 分钟前`
+        : elapsed < 86400000
+          ? `${Math.floor(elapsed / 3600000)} 小时前`
+          : `${Math.floor(elapsed / 86400000)} 天前`;
+  const settings = vm.siteDiagnostics?.settings;
+  const stale = settings?.enabled && elapsed > 2 * settings.interval_minutes * 60000;
+  return text + (stale ? ' · 待更新' : '');
+}
 const status = (row) =>
   verdicts[row?.state || (row?.available ? 'normal' : row ? 'transport' : 'idle')] || verdicts.unknown;
 const action = (key, label, cls, extra) => choice('diag:' + key, label, cls, extra);
@@ -79,7 +117,7 @@ let errorsOnly = false,
   previousRun,
   proxyUnavailable = false;
 
-function ticks(key, size = 12, large = false) {
+function ticks(key, size = 24, large = false) {
   const history = vm.diagnoses[key] || [];
   const bars = Array.from({ length: size }, (_, i) => {
     const row = history[history.length - size + i];
@@ -88,7 +126,7 @@ function ticks(key, size = 12, large = false) {
     const color = { good: 's', warm: 'a', bad: 'r', neutral: 'z' }[tone];
     return `<i class="t-${color}" title="${stamp(row.checked_at)} · ${label}"></i>`;
   });
-  return `<span class="siteTicks ${large ? 'bigger' : ''}" aria-label="本页最近 ${size} 次检测">${bars.join('')}</span>`;
+  return `<span class="siteTicks ${large ? 'bigger' : ''}${size > 12 ? ' dense' : ''}" aria-label="最近 ${size} 次检测">${bars.join('')}</span>`;
 }
 
 function pathLabel(list) {
@@ -116,9 +154,9 @@ function siteRow(t) {
   if (active || queued || !r) {
     right = `<span class="st ${active ? 'working' : ''}">${active ? I('pulse', 14) + '检测中' : queued ? '排队中' : '未测'}</span>`;
   } else if (r.available) {
-    right = `<span class="timing">${ms(r.elapsed)}${I('good', 16)}</span>`;
+    right = `<span class="timing"><span class="timingMain">${ms(r.elapsed)}${I('good', 16)}</span><small class="age">${h(ageText(r.checked_at))}</small></span>`;
   } else {
-    right = `<span class="timing ${tone}-ink">${label}${I(r.state === 'timeout' ? 'clock' : tone === 'warm' ? 'shield' : 'info', 16)}</span>`;
+    right = `<span class="timing ${tone}-ink"><span class="timingMain">${label}${I(r.state === 'timeout' ? 'clock' : tone === 'warm' ? 'shield' : 'info', 16)}</span><small class="age">${h(ageText(r.checked_at))}</small></span>`;
   }
   return action(
     'detail:' + t.id,
@@ -180,7 +218,7 @@ function summary() {
   if (run)
     return `<section class="stage" role="status"><div class="between"><div class="overview"><h2>${run.stopped ? '等待在途检测结束' : '正在检测'}</h2><small>${run.done} / ${run.total} 项已完成</small></div><small>${run.active.size} 项进行中</small></div>${fill((100 * run.done) / run.total)}</section>`;
   if (!results.length)
-    return `<section class="stage"><div class="between"><div class="overview"><h2>网站连通性</h2><small>本页还没有检测记录</small></div>${action('all', '检测全部 ' + (sites().length + baseChecks.length) + ' 项' + I('next', 14), 'link')}</div></section>`;
+    return `<section class="stage"><div class="between"><div class="overview"><h2>网站连通性</h2><small>还没有检测记录</small></div>${action('all', '检测全部 ' + (sites().length + baseChecks.length) + ' 项' + I('next', 14), 'link')}</div></section>`;
   const failed = failures().length;
   const counts = [
     ['good', '正常', '#0fa687'],
@@ -198,8 +236,16 @@ function summary() {
   return `<section class="summary between"><div class="overview"><h2>各站最近结果</h2><div class="counts">${counts}</div></div><div class="functions"><div class="seg">${action('show', '全部 ' + sites().length, errorsOnly ? '' : 'sel')}${action('issues', '待查 ' + failed, errorsOnly ? 'sel' : '', failed ? '' : 'disabled')}</div>${action('retry', I('refresh', 15) + '重测待查项', 'link', failed ? '' : 'disabled')}</div></section>`;
 }
 
+function patrolSettingsButton() {
+  const settings = vm.siteDiagnostics?.settings;
+  return `<button class="btn white patrolSet" data-act="diag:settings">${I('dial', 16)}巡检设置${
+    settings ? `<span class="autoState ${settings.enabled ? 'on' : ''}">${settings.enabled ? '已开启' : '已暂停'}</span>` : ''
+  }</button>`;
+}
+
 export function diagnostics() {
   const run = vm.diagnosticRun;
+  const settings = vm.siteDiagnostics?.settings;
   const head = run
     ? action(
         'stop',
@@ -210,17 +256,28 @@ export function diagnostics() {
     : (previousRun ? `<span class="stamp">${previousRun}</span>` : '') +
       btn('分流核验', 'diag:routes', 'routes', 'white') +
       btn('选择范围', 'diag:scope', 'filter', 'white') +
+      patrolSettingsButton() +
       btn('快速检测', 'diag:quick');
   const first = !sites().some((t) => last(t.id));
+  const automatic = settings?.enabled
+    ? `自动巡检 · ${intervalName(settings.interval_minutes)}${settings.next_at ? ` · 下次约 ${stamp(settings.next_at, true)}` : ''} · `
+    : settings
+      ? '自动巡检已暂停 · '
+      : '';
   const message = run
     ? '停止后保留已完成的结果，未发出的请求将取消。'
     : first
-      ? '快速检测覆盖 6 个代表网站、Web 出口和 DNS。'
-      : '色条显示本页最近 12 次检测，最右为最新一次';
+      ? settings?.enabled
+        ? '自动巡检已开启，第一轮会按板块依次测；也可以点「快速检测」。'
+        : '快速检测覆盖 6 个代表网站、Web 出口和 DNS。'
+      : `${automatic}色条显示最近 24 次检测，最右为最新一次；刷新后仍保留`;
   const alert = proxyUnavailable
     ? `<p class="bad-bg reason" role="alert">无法连接本机代理 ${mixedPort()}，已停止后续检测。请检查 Clash，网站保留上次结果。</p>`
     : '';
-  return `<div class="diagPage">${pageTitle(head, chip(modeName(), 'neutral'))}${alert}${summary()}<div class="categories">${groups().map(category).join('')}</div>
+  const autoChip = settings
+    ? chip(settings.enabled ? `自动巡检 · ${intervalName(settings.interval_minutes)}` : '自动巡检已暂停', settings.enabled ? 'good' : 'neutral')
+    : '';
+  return `<div class="diagPage">${pageTitle(head, chip(modeName(), 'neutral') + autoChip)}${alert}${summary()}<div class="categories">${groups().map(category).join('')}</div>
   <div class="explain between"><span>${I('info', 14)}${message}</span><span>仅检测网站入口，不验证登录、对话或播放</span></div>${otherTests()}</div>`;
 }
 
@@ -328,9 +385,10 @@ function detail(t) {
     <div class="readouts">${pairs([
       ['命中规则', text(r?.route?.rule)],
       ['收到响应头', ms(r?.elapsed)],
+      ['检测来源', r?.trigger === 'auto' ? '自动巡检' : r?.trigger === 'manual' ? '手动检测' : '—'],
       ['最近检测', checkedTime(r?.checked_at)],
     ])}</div>
-    <div class="oneHistory"><div class="between"><h3>本页最近 12 次</h3><small>早 → 晚</small></div>${ticks(t.id, 12, true)}</div>
+    <div class="oneHistory"><div class="between"><h3>最近 24 次</h3><small>早 → 晚</small></div>${ticks(t.id, 24, true)}</div>
     <div class="inspectact">${btn((r ? '重测 ' : '检测 ') + h(t.name), 'diag:one:' + t.id, 'refresh', 'soft')}</div>
     </section>`,
     'drawer detailsDialog',
@@ -524,7 +582,7 @@ async function runChecks(keys, render) {
       else {
         const history = (vm.diagnoses[key] ??= []);
         history.push(result);
-        if (history.length > 36) history.shift();
+        if (history.length > 24) history.shift();
       }
       run.done++;
       update();
@@ -546,14 +604,196 @@ async function runChecks(keys, render) {
   toast(run.localError ? `无法连接本机 ${mixedPort()}，已停止后续检测` : previousRun);
 }
 
+const patrolDraft = { busy: false, error: '', pending: '', name: '', url: '', auto: true };
+
+function patrolSettings() {
+  const snap = vm.siteDiagnostics;
+  if (!snap) {
+    popup('巡检设置', '<p class="patrolError" role="alert">巡检状态还没有读取，请关闭后刷新页面。</p>', 'centered patrolDialog', '自动巡检');
+    return;
+  }
+  const s = snap.settings;
+  const custom = snap.sites.filter((t) => t.custom);
+  const active = snap.sites.filter((t) => t.auto !== false).length;
+  const options = s.interval_options || [30, 60, 120, 360];
+  const busy = patrolDraft.busy ? 'disabled' : '';
+  const full = custom.length >= 30;
+  const frequency = options
+    .map((m) =>
+      action(
+        'auto-interval:' + m,
+        intervalName(m),
+        m === s.interval_minutes ? 'selected' : '',
+        `aria-pressed="${m === s.interval_minutes}" ${busy}`,
+      ),
+    )
+    .join('');
+  const rows = custom
+    .map((t) => {
+      const confirming = patrolDraft.pending === t.id;
+      return `<div class="patrolSite">
+        <span class="mark serviceMark patrolMark" style="--mark-size:28px">${I('globe', 16)}</span>
+        <span class="patrolSiteText"><b>${h(t.name)}</b><small>${h(t.host)}${t.path && t.path !== '/' ? h(t.path) : ''}</small></span>
+        <small class="patrolMode ${t.auto ? '' : 'off'}">${t.auto ? '自动检测' : '仅手动'}</small>
+        <button type="button" class="patrolSwitch tiny" role="switch" aria-checked="${t.auto}" aria-label="自动检测 ${h(t.name)}" data-act="diag:site-auto:${h(t.id)}:${t.auto ? 0 : 1}" ${busy}><i></i></button>
+        ${
+          confirming
+            ? `<button type="button" class="patrolDanger" data-act="diag:site-remove-confirm:${h(t.id)}" ${busy}>确认移除</button><button type="button" class="link" data-act="diag:site-remove-cancel">取消</button>`
+            : `<button type="button" class="link patrolRemove" data-act="diag:site-remove:${h(t.id)}">移除</button>`
+        }
+      </div>`;
+    })
+    .join('');
+  const next = s.enabled && s.next_at ? `下次约 ${stamp(s.next_at, true)} · ` : '';
+  popup(
+    '巡检设置',
+    `<div class="patrolBlocks">
+      <section class="patrolBlock">
+        <div class="between patrolLead">
+          <div class="patrolLeadText">
+            <div class="patrolTitle"><h3>自动巡检</h3>${chip(s.enabled ? '已开启' : '已暂停', s.enabled ? 'good' : 'neutral')}</div>
+            <p>${s.enabled ? `${intervalName(s.interval_minutes)}一轮，按六个板块轮流，同一时间只测一个网站，并自动错开时间。` : '已暂停，后台不再主动访问这些网站；已有记录会保留。'}</p>
+          </div>
+          <button type="button" class="patrolSwitch" role="switch" aria-checked="${s.enabled}" aria-label="自动巡检" data-act="diag:auto-toggle" ${busy}><i></i></button>
+        </div>
+        <div class="patrolFreq">
+          <span class="patrolLabel">检查频率</span>
+          <div class="seg">${frequency}</div>
+          <small>${s.enabled ? `${next}约每 ${spacingText(s.interval_minutes, active)}测一项` : '重新开启后，从当前时间开始排'}</small>
+        </div>
+      </section>
+      ${patrolDraft.error ? `<p class="patrolError" role="alert">${h(patrolDraft.error)}</p>` : ''}
+      <section class="patrolBlock">
+        <div class="between patrolBlockTitle">
+          <div><h3>自选网站 <small>${custom.length} / 30</small></h3><p>也走 Clash 当前的模式和规则，不单独指定线路。</p></div>
+          <small>默认加入自动巡检</small>
+        </div>
+        <div class="patrolSites">${rows || '<p class="patrolEmpty">还没有自选网站，填在下面就能加。</p>'}</div>
+        <div class="patrolAdd">
+          <div class="patrolFields">
+            <label class="patrolField"><span>显示名</span><input id="patrolSiteName" maxlength="40" value="${h(patrolDraft.name)}" placeholder="例如 Notion" autocomplete="off" spellcheck="false"></label>
+            <label class="patrolField"><span>网站地址</span><input id="patrolSiteUrl" maxlength="500" value="${h(patrolDraft.url)}" placeholder="https://notion.so/" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <div class="patrolAddFoot">
+            <button type="button" class="patrolSwitch tiny" role="switch" aria-checked="${patrolDraft.auto}" aria-label="添加后自动检测" data-act="diag:site-add-auto"><i></i></button>
+            <span>添加后自动检测</span>
+            <button type="button" class="btn soft patrolAddBtn" data-act="diag:site-add" ${patrolDraft.busy || full ? 'disabled' : ''}>${I('plus', 15)}添加</button>
+          </div>
+        </div>
+        ${note('只接受公开域名的 HTTPS 地址（443），不要带账号、参数或 #；最多 30 个，不跟随跳转、不读取完整正文。')}
+      </section>
+    </div>
+    <div class="btnrow"><small>${I('info', 14)}修改后立即生效</small>${choice('close', '完成', 'btn white')}</div>`,
+    'centered patrolDialog',
+    '自动巡检默认开启 · 修改后立即生效',
+  );
+}
+
+async function patrolApply(body, render, message, after) {
+  if (patrolDraft.busy) return false;
+  patrolDraft.busy = true;
+  patrolDraft.error = '';
+  updateDialog(patrolSettings);
+  try {
+    const data = await api('site-diagnostics', body);
+    applyDiagnostics(data);
+    if (after) after();
+    toast(message);
+    render();
+    return true;
+  } catch (error) {
+    patrolDraft.error = error.message;
+    return false;
+  } finally {
+    patrolDraft.busy = false;
+    if ($('#dialog').open && $('#dialog').classList.contains('patrolDialog')) updateDialog(patrolSettings);
+  }
+}
+
+globalThis.document?.addEventListener('input', (event) => {
+  if (event.target.id === 'patrolSiteName') patrolDraft.name = event.target.value;
+  else if (event.target.id === 'patrolSiteUrl') patrolDraft.url = event.target.value;
+});
+
 export async function diagnosticAction(command, render, refresh) {
-  const [, key, id] = command.split(':');
+  const [, key, id, flag] = command.split(':');
   if (key === 'stop' && vm.diagnosticRun) {
     vm.diagnosticRun.stopped = true;
     render();
     return;
   }
   if (vm.diagnosticRun) return toast('检测进行中');
+
+  if (key === 'settings') {
+    if (!vm.siteDiagnostics) return toast('巡检状态尚未读取，请刷新页面');
+    Object.assign(patrolDraft, { busy: false, error: '', pending: '', name: '', url: '', auto: true });
+    return patrolSettings();
+  }
+  if (key.startsWith('auto-') || key.startsWith('site-')) {
+    if (!vm.siteDiagnostics) return toast('巡检状态尚未读取，请刷新页面');
+    const settings = vm.siteDiagnostics.settings;
+    if (key === 'auto-toggle') {
+      return patrolApply(
+        { action: 'settings', enabled: !settings.enabled, interval_minutes: settings.interval_minutes },
+        render,
+        settings.enabled ? '自动巡检已暂停' : '自动巡检已开启',
+      );
+    }
+    if (key === 'auto-interval') {
+      const minutes = Number(id);
+      if (minutes === settings.interval_minutes) return;
+      if (!(settings.interval_options || []).includes(minutes)) return toast('请选择有效的巡检频率');
+      return patrolApply(
+        { action: 'settings', enabled: settings.enabled, interval_minutes: minutes },
+        render,
+        `已改为${intervalName(minutes)}一轮`,
+      );
+    }
+    if (key === 'site-add-auto') {
+      patrolDraft.auto = !patrolDraft.auto;
+      return updateDialog(patrolSettings);
+    }
+    if (key === 'site-add') {
+      if (!patrolDraft.url.trim()) {
+        patrolDraft.error = '请填写网站地址';
+        return updateDialog(patrolSettings);
+      }
+      return patrolApply(
+        { action: 'add', name: patrolDraft.name.trim(), url: patrolDraft.url.trim(), auto: patrolDraft.auto },
+        render,
+        '已添加网站',
+        () => Object.assign(patrolDraft, { name: '', url: '', auto: true }),
+      );
+    }
+    if (key === 'site-auto') {
+      return patrolApply(
+        { action: 'set_auto', id, auto: flag === '1' },
+        render,
+        flag === '1' ? '已加入自动巡检' : '已改为仅手动检测',
+      );
+    }
+    if (key === 'site-remove') {
+      patrolDraft.pending = id;
+      patrolDraft.error = '';
+      return updateDialog(patrolSettings);
+    }
+    if (key === 'site-remove-cancel') {
+      patrolDraft.pending = '';
+      return updateDialog(patrolSettings);
+    }
+    if (key === 'site-remove-confirm') {
+      return patrolApply(
+        { action: 'remove', id },
+        render,
+        '已移除网站',
+        () => {
+          patrolDraft.pending = '';
+        },
+      );
+    }
+    return;
+  }
+
   switch (key) {
     case 'routes':
       return routePanel();

@@ -1,4 +1,4 @@
-"""Manual, fixed HTTPS checks through the active local Clash routing policy."""
+"""HTTPS entry checks through the active local Clash routing policy."""
 from __future__ import annotations
 
 import email.utils
@@ -192,7 +192,10 @@ class _Tunnel(http.client.HTTPSConnection):
 
 
 def check(config, key):
-    site = SITES[key]
+    return check_site(config, SITES[key])
+
+
+def check_site(config, site):
     start = time.monotonic()
     port = mixed_port(config)
     if port is None:

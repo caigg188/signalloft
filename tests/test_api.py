@@ -815,6 +815,71 @@ class ApiTest(unittest.TestCase):
             check.assert_not_called()
         self.assertFalse(self.server.app.checking)
 
+    @patch("signalloft.network.diagnose")
+    def test_site_diagnostics_settings_custom_sites_and_manual_history(self, diagnose):
+        token = self.cfg["server"]["ui_token"]
+        headers = {"X-SignalLoft-Token": token, "Content-Type": "application/json",
+                   "Origin": f"http://127.0.0.1:{self.port}"}
+        path = "/api/site-diagnostics"
+        self.assertEqual(self.get(path)[0], 401)
+        status, _, raw = self.get(path, {"X-SignalLoft-Token": token})
+        self.assertEqual(status, 200)
+        initial = json.loads(raw)
+        self.assertEqual(initial["settings"]["enabled"], True)
+        self.assertEqual(initial["settings"]["interval_minutes"], 60)
+        self.assertEqual(len(initial["sites"]), 18)
+        self.assertEqual(initial["history"]["yt"], [])
+
+        payload = lambda body: json.dumps(body).encode()
+        self.assertEqual(self.post(path)[0], 403)
+        self.assertEqual(self.post(path, {**headers, "Origin": "https://other.invalid"}, payload({}))[0], 403)
+        for invalid in ({}, {"action": "settings", "enabled": 1, "interval_minutes": 60},
+                        {"action": "settings", "enabled": True, "interval_minutes": 45},
+                        {"action": "settings", "enabled": True, "interval_minutes": 60, "extra": 1},
+                        {"action": "add", "name": "x", "url": "http://example.com", "auto": True},
+                        {"action": "add", "name": "x", "url": "https://localhost", "auto": True},
+                        {"action": "add", "name": "x", "url": "https://example.com", "auto": 1},
+                        {"action": "remove", "id": "not-a-site"},
+                        {"action": "unknown"}):
+            with self.subTest(body=invalid):
+                self.assertEqual(self.post(path, headers, payload(invalid))[0], 400)
+
+        status, body = self.post(path, headers, payload(
+            {"action": "settings", "enabled": False, "interval_minutes": 120}))
+        self.assertEqual(status, 200)
+        changed = json.loads(body)
+        self.assertEqual((changed["settings"]["enabled"], changed["settings"]["interval_minutes"],
+                          changed["settings"]["next_at"]), (False, 120, None))
+        self.assertEqual(self.post(path, headers, payload(
+            {"action": "settings", "enabled": True, "interval_minutes": 60}))[0], 200)
+
+        status, body = self.post(path, headers, payload(
+            {"action": "add", "name": "Notion", "url": "https://notion.so/", "auto": True}))
+        self.assertEqual(status, 200)
+        added = json.loads(body)
+        site = next(row for row in added["sites"] if row.get("custom"))
+        self.assertEqual((site["name"], site["host"], site["group"], site["auto"]),
+                         ("Notion", "notion.so", "自选网站", True))
+        self.assertEqual(added["history"][site["id"]], [])
+        self.assertEqual(self.post(path, headers, payload(
+            {"action": "add", "name": "重复", "url": "notion.so", "auto": True}))[0], 400)
+        self.assertEqual(self.post(path, headers, payload(
+            {"action": "set_auto", "id": site["id"], "auto": False}))[0], 200)
+        self.assertEqual(self.post(path, headers, payload(
+            {"action": "remove", "id": site["id"]}))[0], 200)
+        self.assertNotIn(site["id"], self.get(path, {"X-SignalLoft-Token": token})[2])
+
+        diagnose.return_value = {"ok": True, "available": True, "state": "normal", "status": 200,
+                                 "stage": "headers", "elapsed": 12, "route": None,
+                                 "checked_at": util.iso(), "retry_after": 0}
+        status, body = self.post("/api/diagnose", {
+            "X-SignalLoft-Token": token, "Content-Type": "application/json"}, b'{"kind":"yt"}')
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["trigger"], "manual")
+        after = json.loads(self.get(path, {"X-SignalLoft-Token": token})[2])
+        self.assertEqual(after["history"]["yt"][-1]["trigger"], "manual")
+        diagnose.assert_called_once_with(self.cfg, "yt")
+
 
 
 if __name__ == "__main__":

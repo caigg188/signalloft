@@ -1,4 +1,4 @@
-"""Read-only network snapshots and fixed, user-triggered reachability checks."""
+"""Read-only network snapshots and fixed reachability checks."""
 from __future__ import annotations
 
 import hashlib

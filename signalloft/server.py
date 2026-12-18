@@ -30,6 +30,7 @@ from . import (
     quota,
     resources,
     service_log,
+    site_diagnostics,
     sites,
     subscriptions,
     tg_channel,
@@ -71,6 +72,7 @@ class SignalLoftApp:
         self.usage = Usage(config, store)
         self.reminders = Reminders(config, store)
         self.telegram = TelegramSettings(self.reminders)
+        self.site_diagnostics = site_diagnostics.SiteDiagnostics(config)
 
     def manual_probe(self, node, kind, version=None):
         if not isinstance(kind, str) or (node is not None and not isinstance(node, str)):
@@ -88,14 +90,39 @@ class SignalLoftApp:
         try:
             if node is not None:
                 return network.probe(self.config, node, kind, store=self.store, version=version)
+            if self.site_diagnostics.is_site(kind):
+                result = self.site_diagnostics.check_site(kind)
+                if result.get("retry_after"):
+                    with self.probe_lock:
+                        self.retry_at[key] = time.monotonic() + result["retry_after"]
+                return self.site_diagnostics.record(kind, result, "manual")
             result = network.diagnose(self.config, kind)
-            if kind in sites.SITES and result.get("retry_after"):
-                with self.probe_lock:
-                    self.retry_at[key] = time.monotonic() + result["retry_after"]
             return result
         finally:
             with self.probe_lock:
                 self.inflight.discard(key)
+
+    def auto_site_probe(self, kind):
+        """Run one scheduled check through the same concurrency gate as manual jobs."""
+        if not self.site_diagnostics.is_site(kind) or not self.probes.acquire(blocking=False):
+            return None
+        key = (None, kind)
+        try:
+            with self.probe_lock:
+                if key in self.inflight or self.retry_at.get(key, 0) - time.monotonic() > 0:
+                    return None
+                self.inflight.add(key)
+            try:
+                result = self.site_diagnostics.check_site(kind)
+                if result.get("retry_after"):
+                    with self.probe_lock:
+                        self.retry_at[key] = time.monotonic() + result["retry_after"]
+                return result
+            finally:
+                with self.probe_lock:
+                    self.inflight.discard(key)
+        finally:
+            self.probes.release()
 
     @property
     def checking(self) -> bool:
@@ -425,12 +452,15 @@ class Handler(BaseHTTPRequestHandler):
             job = self.app.refresher.job(ticket)
             self._send_json(200, {"ok": True, "job": job})
             return
-        if path in ("/api/status", "/api/history", "/api/network", "/api/system", "/api/connections"):
+        if path in ("/api/status", "/api/history", "/api/network", "/api/system", "/api/connections",
+                    "/api/site-diagnostics"):
             if not self._auth_ui():
                 self._send_json(401, {"ok": False, "error": "unauthorized"})
                 return
             if path == "/api/network":
                 result = network.snapshot(self.app.config, self.app.store, include_system=parsed.query != "system=none")
+            elif path == "/api/site-diagnostics":
+                result = self.app.site_diagnostics.snapshot()
             elif path == "/api/system":
                 if parsed.query not in ("view=home", "view=exits"):
                     self._send_json(400, {"ok": False, "error": "无效的页面"})
@@ -541,6 +571,34 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(exc.status, {"ok": False, "error": str(exc)})
             return
         self._send_json(200, {"ok": True, **data})
+
+    def _site_diagnostics(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if (not 0 < length <= 4096 or self.headers.get_content_type() != "application/json"
+                    or self.headers.get("Transfer-Encoding")):
+                raise ValueError
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(body, dict) or not isinstance(body.get("action"), str):
+                raise ValueError
+            action = body.pop("action")
+            if action == "settings" and set(body) == {"enabled", "interval_minutes"}:
+                result = self.app.site_diagnostics.update_settings(body["enabled"], body["interval_minutes"])
+            elif action == "add" and set(body) == {"name", "url", "auto"}:
+                result = self.app.site_diagnostics.add_site(body["name"], body["url"], body["auto"])
+            elif action == "set_auto" and set(body) == {"id", "auto"}:
+                result = self.app.site_diagnostics.set_auto(body["id"], body["auto"])
+            elif action == "remove" and set(body) == {"id"}:
+                result = self.app.site_diagnostics.remove_site(body["id"])
+            else:
+                raise ValueError("网站巡检请求无效")
+        except (ValueError, TypeError, RecursionError) as exc:
+            self._send_json(400, {"ok": False, "error": str(exc) if isinstance(exc, ValueError) and str(exc)
+                                  else "网站巡检请求无效"})
+        except (sqlite3.Error, OSError):
+            self._send_json(503, {"ok": False, "error": "网站巡检数据暂不可用"})
+        else:
+            self._send_json(200, result)
 
     def _action(self, path: str) -> None:
         fields = {"/api/probe": {"node", "kind"}, "/api/diagnose": {"kind"},
@@ -699,11 +757,15 @@ class Handler(BaseHTTPRequestHandler):
         actions = ("/api/probe", "/api/diagnose", "/api/import")
         usage = ("/api/usage/settings", "/api/usage/clear")
         reminders = ("/api/reminders/settings", "/api/reminders/test", "/api/reminders/preview")
-        if path not in (*usage, *reminders, "/api/refresh", "/api/check", *IP_POST_LIMITS, *actions):
+        if path not in (*usage, *reminders, "/api/refresh", "/api/check", "/api/site-diagnostics",
+                        *IP_POST_LIMITS, *actions):
             self._send_text(404, "not found")
             return
         if not self._check_origin() or not self._auth_ui():
             self._send_json(403, {"ok": False, "error": "forbidden"})
+            return
+        if path == "/api/site-diagnostics":
+            self._site_diagnostics()
             return
         if path in reminders:
             try:

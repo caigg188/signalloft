@@ -39,7 +39,9 @@ def cmd_serve(config: dict, open_panel=False) -> int:
         verge.discover(config)
     server = make_server(config, store, refresher, logs=logs)
     scheduler = Scheduler(config, store, refresher, reminders=server.app.reminders, logs=logs,
-                          ip_history=server.app.ip_quality.history, exits=server.app.exits)
+                          ip_history=server.app.ip_quality.history, exits=server.app.exits,
+                          site_diagnostics=server.app.site_diagnostics,
+                          site_runner=server.app.auto_site_probe)
     server.app.usage.start()
     scheduler.start()
 

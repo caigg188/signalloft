@@ -123,6 +123,7 @@ const vm = {
   probes: new Map(),
   latencyPending: new Set(),
   diagnoses: { web: [], dns: [] },
+  siteDiagnostics: null,
   diagnosticRun: null,
   focus: 0,
   chart: 0,

@@ -22,7 +22,7 @@ import { home, exits, traffic, updateTraffic, updateCounts, listConnections } fr
 import {
   filt, nodeList, showRows, resetNodeFilters, nodeDetail, nodeAction, refreshNodeDetail, confirmProbe, probeAction,
 } from './nodes.js';
-import { diagnostics, diagnosticAction } from './diagnostics.js';
+import { diagnostics, diagnosticAction, applyDiagnostics } from './diagnostics.js';
 import { startFlow, copySubscription } from './flow.js';
 import { subscriptions, groupDialog } from './panels.js';
 import { reportPage, openQuery, reportAction, submitReport, reconcileReports, restoreTab, refreshArchive, resetRecall, showDrawer, updateSourceSummary } from './report.js';
@@ -194,7 +194,12 @@ async function refresh(force = false) {
   }
   vm.loading.add('refresh');
   try {
-    const [status, net] = await Promise.all([api('status'), api('network?system=none'), refreshSystem()]);
+    const [status, net, , siteDiagnostics] = await Promise.all([
+      api('status'),
+      api('network?system=none'),
+      refreshSystem(),
+      api('site-diagnostics'),
+    ]);
     // A new subscription may reuse a name for a different node.
     const changed = vm.net && (vm.net.profile_version !== net.profile_version ||
       vm.net.nodes.some((n, i) => n.node_ref !== net.nodes[i]?.node_ref));
@@ -214,6 +219,7 @@ async function refresh(force = false) {
     const firstLoad = !vm.status;
     vm.status = status;
     vm.net = net;
+    applyDiagnostics(siteDiagnostics);
     if (firstLoad) await restoreTab();
     reconcileReports(changed);
     const archiveChanged = await refreshArchive(render);
