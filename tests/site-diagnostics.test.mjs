@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyDiagnostics } from '../web/diagnostics.js';
+import { applyDiagnostics, nodePathName, siteStatus } from '../web/diagnostics.js';
 import { vm } from '../web/ui.js';
 
 test('server history replaces the in-memory site lists without touching web and dns', () => {
@@ -24,4 +24,19 @@ test('server history replaces the in-memory site lists without touching web and 
   applyDiagnostics(broken);
   assert.equal(vm.siteDiagnostics, snapshot);
   assert.deepEqual(vm.diagnoses.baidu, [latest]);
+});
+
+test('login and verification are usable, and a node label includes its source', () => {
+  assert.equal(siteStatus({ state: 'normal' })[1], 'good');
+  assert.equal(siteStatus({ state: 'login' })[1], 'good');
+  assert.equal(siteStatus({ state: 'challenge' })[1], 'good');
+  assert.equal(siteStatus({ state: 'region' })[1], 'warm');
+  assert.equal(siteStatus({ state: 'timeout' })[1], 'bad');
+  const oldNodes = vm.nodes;
+  vm.nodes = [{ name: 'example-node', source: '示例机场', display: '美国 07', country: 'US' }];
+  try {
+    assert.equal(nodePathName('example-node'), '示例机场-美国 07');
+  } finally {
+    vm.nodes = oldNodes;
+  }
 });

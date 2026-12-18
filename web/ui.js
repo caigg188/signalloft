@@ -125,6 +125,7 @@ const vm = {
   diagnoses: { web: [], dns: [] },
   siteDiagnostics: null,
   diagnosticRun: null,
+  retesting: new Set(),
   focus: 0,
   chart: 0,
   samples: [],

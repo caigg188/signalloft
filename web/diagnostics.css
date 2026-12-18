@@ -455,3 +455,84 @@ dialog.probeUI.centered.patrolDialog{padding:20px 18px}
 :where(.diagPage,.probeUI) .siteTicks.dense.bigger i{width:auto}
 :where(.diagPage,.probeUI) .timing .age{font-size:9.5px}
 }
+
+/* Compact per-site route labels, inline retry, and the centered detail dialog. */
+:where(.diagPage,.probeUI) .site-row{grid-template-columns:26px minmax(120px,1fr) auto 96px;gap:8px;cursor:pointer}
+:where(.diagPage,.probeUI) .site-row .siteTicks.dense{gap:1.5px}
+:where(.diagPage,.probeUI) .site-row .siteTicks.dense i{width:2.2px}
+:where(.diagPage,.probeUI) .site-row b.nameStack{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;max-width:100%;line-height:1.23;white-space:nowrap}
+:where(.diagPage,.probeUI) .siteNameLine{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}
+:where(.diagPage,.probeUI) .sitePath{display:inline-flex;align-items:center;gap:3px;max-width:100%;min-width:0;font-size:10.5px;line-height:1.3;font-weight:450;color:#70829b;letter-spacing:0;white-space:nowrap}
+:where(.diagPage,.probeUI) .sitePath .flag{width:17px;height:11px;margin:0;flex:none}
+:where(.diagPage,.probeUI) .sitePath .nodeText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(.diagPage,.probeUI) .nodeDot{margin:0 1px 0 2px;color:#8e9eb4}
+:where(.diagPage,.probeUI) .sitePath .pathText.missing{color:#97a7bc}
+:where(.diagPage,.probeUI) .extraState{flex:none;color:#0c8a70;font-weight:560;white-space:nowrap;font-size:9.5px;line-height:1.4;background:#e9f7f2;border-radius:4px;padding:0 4px}
+:where(.diagPage,.probeUI) .directTag{color:#516784}
+:where(.diagPage,.probeUI) .site-row .timingButton{gap:0;cursor:pointer;border-radius:8px;padding:2px 4px 2px 3px;margin-right:-4px}
+:where(.diagPage,.probeUI) .site-row .timingButton:hover{background:#f3f7ff}
+:where(.diagPage,.probeUI) .retestGlyph{display:inline-flex;align-items:center;margin-left:1px;color:#7f94ae}
+:where(.diagPage,.probeUI) .timing .retestGlyph svg{color:#7f94ae}
+:where(.diagPage,.probeUI) .site-row .timingButton:hover .retestGlyph svg{color:var(--p)}
+:where(.diagPage,.probeUI) .site-row.rowLoading{background:#f6f9ff;box-shadow:0 0 0 6px #f6f9ff}
+:where(.diagPage,.probeUI) .loadingTiming .timingMain{gap:6px;color:var(--p);font-weight:560}
+:where(.diagPage,.probeUI) .siteSpin{display:inline-block;flex:none;width:13px;height:13px;border:2px solid #b9c9e1;border-top-color:var(--p);border-radius:50%;animation:siteSpin .8s linear infinite}
+@keyframes siteSpin{to{transform:rotate(360deg)}}
+
+dialog.probeUI.centered.v3detail{width:min(94%,860px);padding:24px 26px 20px}
+.v3detailWrap{display:grid;gap:15px}
+.v3detHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.v3detTitle{display:flex;align-items:center;gap:12px}
+.v3detTitle h2{font-size:21px;line-height:1.25;letter-spacing:-.02em}
+.v3detTitle p{font-size:12px;color:#63728c;margin-top:2px}
+.v3detail .v3detHead .iconlink{flex:none}
+.v3detTop{display:grid;grid-template-columns:212px minmax(0,1fr);border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fbfdff}
+.v3detState{padding:15px 16px;border-right:1px solid var(--line);min-width:0}
+.v3stateLine{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.v3ms{font-size:31px;font-weight:690;letter-spacing:-1px;margin-top:9px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.v3ms small{font-size:12.5px;color:#63728c;font-weight:500;margin-left:3px;letter-spacing:0}
+.v3time{font-size:12px;color:#304761;margin-top:6px}
+.v3time span{color:#7b8da4}
+.detailWhy{font-size:11.5px;line-height:1.55;color:#687b94;margin-top:5px}
+.v3detPath{padding:15px 18px;min-width:0}
+.v3detPath .between{gap:10px;align-items:center}
+.v3detPath h3{font-size:13.5px}
+.v3ruleLabel{font-size:10.5px;color:#7e90a8;background:#f1f5fb;border:1px solid #e0e7f2;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.v3chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:13px;font-size:12px;color:#6e8199}
+.v3chain .step{display:inline-flex;align-items:center;gap:2px;height:25px;padding:0 8px;border-radius:7px;background:#fff;border:1px solid #e0e8f2;color:#4f6683;font-weight:520;white-space:nowrap}
+.v3chain .arrow{display:inline-flex;color:#a0afc2}
+.v3chain .node{display:inline-flex;align-items:center;gap:5px;color:#244baa;background:#edf3ff;border-color:#d5e2ff;font-weight:620}
+.v3chain .node .flag{width:18px;height:12px;margin:0}
+.v3chain .nodeText{white-space:nowrap}
+.v3noPath{font-size:12px;color:#7f90a6}
+.v3histHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.v3histHead h3{font-size:13.5px}
+.v3histHead small{font-size:10.5px}
+.v3hist .siteTicks.bigger{height:21px;margin-top:0}
+.v3detailWrap .v3table{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.v3row{display:grid;grid-template-columns:132px 100px 80px 1fr;align-items:center;column-gap:10px;min-height:33px;padding:0 13px;border-top:1px solid var(--line2);font-size:12px;color:#405671}
+.v3row.head{min-height:31px;border-top:0;background:#f5f8fc;font-size:10.5px;color:#7a8ca4}
+.v3row .v3ok{color:#0b826a;font-weight:560}
+.v3row .v3warn{color:#a36b17;font-weight:560}
+.v3row .v3bad{color:#c24050;font-weight:560}
+.v3row .muted{color:#8a9bb0}
+.v3detFoot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.v3detFoot>span{font-size:11.5px;color:#7d8ea5}
+.v3detFoot>div{display:flex;align-items:center;gap:9px}
+.v3detFoot .btn{height:36px;font-size:12.5px;margin:0;padding:0 15px;border-radius:9px;width:auto}
+.v3empty{font-size:12px;color:#7d8ea5;padding:4px 0}
+
+@media(max-width:760px){
+:where(.diagPage,.probeUI) .site-row{grid-template-columns:24px minmax(0,1fr) auto 77px;gap:7px}
+:where(.diagPage,.probeUI) .site-row .siteTicks.dense{gap:1.2px}
+:where(.diagPage,.probeUI) .site-row .siteTicks.dense i{width:1.8px}
+:where(.diagPage,.probeUI) .sitePath{font-size:9.5px}
+:where(.diagPage,.probeUI) .sitePath .flag{width:15px;height:10px}
+dialog.probeUI.centered.v3detail{width:calc(100% - 20px);padding:20px 16px 18px}
+.v3detTop{grid-template-columns:1fr}
+.v3detState{border-right:0;border-bottom:1px solid var(--line)}
+.v3row{grid-template-columns:1fr 1fr;row-gap:2px;padding:7px 10px}
+.v3row.head{display:none}
+.v3row>span:nth-child(4){grid-column:1/-1}
+.v3detFoot{align-items:flex-start;flex-direction:column}
+}

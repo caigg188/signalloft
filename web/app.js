@@ -185,6 +185,7 @@ async function refresh(force = false) {
       vm.batch ||
       vm.latencyPending.size ||
       vm.diagnosticRun ||
+      vm.retesting.size ||
       (vm.view === 'report' && $('#ipPicker[open]')) ||
       (vm.view === 'nodes' && $('#rows') && document.activeElement.matches('input,select')))
   ) {
@@ -410,6 +411,11 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') dismissMenu();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"][data-act]')) {
+    e.preventDefault();
+    e.target.click();
+    return;
+  }
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
   const direction = e.key === 'ArrowRight' ? 'next' : 'prev';
   $('#dialog.nodeDetail[open] [data-act="node:' + direction + '"]')?.click();
@@ -423,6 +429,7 @@ document.addEventListener('click', (e) => {
     b = e.target.closest('#rows tr[data-id]')?.querySelector('.nname');
     b?.focus({ preventScroll: true });
   }
+  if (!b) b = e.target.closest('[role="button"][data-act]');
   if (!b || b.disabled) return;
   const a = b.dataset;
   if (a.page !== undefined) {

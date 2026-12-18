@@ -1,2 +1,2 @@
 """SignalLoft · 观澜 — local network management for Clash Verge Rev."""
-__version__ = "0.31.1"
+__version__ = "0.32.0"

@@ -12,10 +12,10 @@ import {
   stamp,
   I,
   ico,
-  online,
   point,
   chip,
   btn,
+  iconlink,
   pairs,
   fill,
   pageTitle,
@@ -32,8 +32,8 @@ import { mark, choice, box, subline, note, updateDialog } from './probe-ui.js';
 
 const verdicts = {
   normal: ['正常', 'good', '收到了预期的入口响应。没有验证登录、聊天或播放功能。'],
-  challenge: ['需验证', 'warm', '站点返回了验证页。请在浏览器打开网站，确认能否正常使用。'],
-  login: ['需登录', 'warm', '网站要求登录。请在浏览器中确认账户状态。'],
+  challenge: ['需验证', 'good', '站点返回了验证页。请在浏览器打开网站，确认能否正常使用。'],
+  login: ['需登录', 'good', '网站要求登录。请在浏览器中确认账户状态。'],
   limited: ['限流', 'warm', '网站限制了请求频率，稍后再试。'],
   denied: ['拒绝访问', 'warm', '站点拒绝了这次请求。仅凭 403 无法确认地区限制。'],
   region: ['地区限制', 'warm', '入口页面提示地区不受支持。请核对当前出口和站点支持范围。'],
@@ -62,7 +62,11 @@ const sites = () => vm.siteDiagnostics?.sites || vm.net?.sites || [];
 const groups = () => [...new Set(sites().map((t) => t.group))];
 const members = (group) => sites().filter((t) => t.group === group);
 const site = (key) => sites().find((t) => t.id === key);
-const failures = () => sites().filter((t) => last(t.id) && !last(t.id).available);
+const failures = () => sites().filter((t) => last(t.id) && !isUsable(last(t.id)));
+const bucketNames = { good: '可用', warm: '受限', bad: '不通', neutral: '未确认' };
+function isUsable(row) {
+  return Boolean(row) && status(row)[1] === 'good';
+}
 const intervalNames = { 30: '每 30 分钟', 60: '每小时', 120: '每 2 小时', 360: '每 6 小时' };
 const intervalName = (minutes) => intervalNames[minutes] || `每 ${minutes} 分钟`;
 
@@ -140,36 +144,67 @@ function pathLabel(list) {
   if (name === 'DIRECT') return '直连';
   return nodeTag(name);
 }
+function nodeName(name) {
+  const node = nodeFor(name);
+  return node?.source ? `${node.source}-${shortNode(name)}` : shortNode(name);
+}
 function nodeTag(name) {
   const node = nodeFor(name);
-  return (node ? flag(node.country) : '') + `<span title="${h(name)}">${h(shortNode(name))}</span>`;
+  return (node ? flag(node.country) + '<span class="nodeDot" aria-hidden="true">·</span>' : '')
+    + `<span class="nodeText" title="${h(name)}">${h(nodeName(name))}</span>`;
+}
+function routeLeaf(name) {
+  if (!name) return '';
+  return name === 'DIRECT' ? '<span class="directTag">直连</span>' : nodeTag(name);
 }
 function siteRow(t) {
   const r = last(t.id),
     run = vm.diagnosticRun,
     queued = run?.pending.has(t.id),
-    active = run?.active.has(t.id);
+    retesting = vm.retesting.has(t.id),
+    active = Boolean(run?.active.has(t.id) || retesting);
   const [label, tone] = status(r);
+  const usable = isUsable(r);
+  const chain = r?.route?.chain || [];
+  const leaf = chain.at(-1);
+  const routeTitle = chain.length
+    ? `${chain.join(' → ')}${r?.route?.rule ? ' · ' + r.route.rule : ''}`
+    : '本次实际分流未捕获';
+  const pathLine = `<small class="sitePath" title="${h(routeTitle)}">${
+    chain.length ? routeLeaf(leaf) : '<span class="pathText missing">路径未捕获</span>'
+  }</small>`;
+  const stateExtra = usable && r?.state && r.state !== 'normal'
+    ? `<span class="extraState">${h(label)}</span>` : '';
+
   let right;
-  if (active || queued || !r) {
-    right = `<span class="st ${active ? 'working' : ''}">${active ? I('pulse', 14) + '检测中' : queued ? '排队中' : '未测'}</span>`;
-  } else if (r.available) {
-    right = `<span class="timing"><span class="timingMain">${ms(r.elapsed)}${I('good', 16)}</span><small class="age">${h(ageText(r.checked_at))}</small></span>`;
+  if (active) {
+    right = `<span class="timing loadingTiming"><span class="timingMain"><i class="siteSpin"></i>${retesting ? '重测中' : '检测中'}</span><small class="age">刚刚</small></span>`;
+  } else if (queued || !r) {
+    right = `<span class="st">${queued ? '排队中' : '未测'}</span>`;
+  } else if (usable) {
+    right = action(
+      'retest:' + t.id,
+      `<span class="timingMain">${ms(r.elapsed)}${I('good', 16)}<span class="retestGlyph">${I('refresh', 13)}</span></span><small class="age">${h(ageText(r.checked_at))}</small>`,
+      'timing timingButton',
+      `type="button" aria-label="重测 ${h(t.name)}" title="点击重测"`,
+    );
   } else {
-    right = `<span class="timing ${tone}-ink"><span class="timingMain">${label}${I(r.state === 'timeout' ? 'clock' : tone === 'warm' ? 'shield' : 'info', 16)}</span><small class="age">${h(ageText(r.checked_at))}</small></span>`;
+    right = action(
+      'retest:' + t.id,
+      `<span class="timingMain">${label}${I(r.state === 'timeout' ? 'clock' : tone === 'warm' ? 'shield' : 'info', 16)}<span class="retestGlyph">${I('refresh', 13)}</span></span><small class="age">${h(ageText(r.checked_at))}</small>`,
+      `timing timingButton ${tone}-ink`,
+      `type="button" aria-label="重测 ${h(t.name)}" title="点击重测"`,
+    );
   }
-  return action(
-    'detail:' + t.id,
-    mark(t.id) + `<b>${h(t.name)}</b>` + (r ? ticks(t.id) : '<span></span>') + right,
-    'site-row',
-    `title="${h(t.host)} · ${stamp(r?.checked_at)}" aria-label="${h(t.name)} · ${active ? '检测中' : queued ? '排队中' : label} · 查看详情" ${run ? 'disabled' : ''}`,
-  );
+  return `<div class="site-row${active ? ' rowLoading' : ''}" data-act="diag:detail:${h(t.id)}" role="button" tabindex="0" aria-label="${h(t.name)} · ${active ? (retesting ? '重测中' : '检测中') : queued ? '排队中' : label} · 查看详情">
+    ${mark(t.id)}<b class="nameStack"><span class="siteNameLine">${h(t.name)}${stateExtra}</span>${pathLine}</b>${r ? ticks(t.id) : '<span></span>'}${right}
+  </div>`;
 }
 function category(name, i) {
   const list = members(name),
     known = list.filter((t) => last(t.id)),
-    count = known.filter((t) => last(t.id).available).length;
-  const show = errorsOnly ? list.filter((t) => last(t.id) && !last(t.id).available) : list;
+    count = known.filter((t) => isUsable(last(t.id))).length;
+  const show = errorsOnly ? list.filter((t) => last(t.id) && !isUsable(last(t.id))) : list;
   if (!show.length) return '';
   const run = vm.diagnosticRun;
   const hint = run
@@ -180,7 +215,7 @@ function category(name, i) {
         : ''
     : pathLabel(list);
   const stat = known.length
-    ? `<small class="gstat" title="最近正常 / 已测">${count} / ${known.length}</small>`
+    ? `<small class="gstat" title="最近可用 / 已测">${count} / ${known.length}</small>`
     : '';
   return `<section class="card category"><div class="between"><h2>${h(name)}${stat}</h2><div class="row"><small>${hint}</small>${run ? '' : repeat('group:' + i, '检测' + name)}</div></div>
     <div class="site-list">${show.map(siteRow).join('')}</div></section>`;
@@ -205,32 +240,28 @@ function otherTests() {
   const info = vm.status.checking
     ? '检测中…'
     : c.last_at
-      ? `${googleOutcome(c)} · ${services.filter((s) => s.ok).length}/${services.length} · ${stamp(c.last_at)} · ${h(shortNode(c.node))}`
+      ? `${googleOutcome(c)} · ${services.filter((s) => s.ok).length}/${services.length} · ${stamp(c.last_at)} · ${h(nodeName(c.node))}`
       : '尚未检测';
   const base = (r, detail) => (r?.available ? detail + ' · ' + ms(r.elapsed) : r ? '未取得结果' : '尚未检测');
   return `<section class="card other-tests">${slice('infra', 'globe', sky, 'Web 出口', base(web, h(web?.ip) + ' · ' + text(web?.country)))}${slice('infra', 'network', '#148a82', 'DNS 解析', base(dns, '递归出口 ' + text(dns?.servers?.[0])))}${slice('google', 'google', sky, 'Google 专项', info)}</section>`;
 }
 function summary() {
-  const run = vm.diagnosticRun;
   const results = sites()
     .map((t) => last(t.id))
     .filter(Boolean);
-  if (run)
-    return `<section class="stage" role="status"><div class="between"><div class="overview"><h2>${run.stopped ? '等待在途检测结束' : '正在检测'}</h2><small>${run.done} / ${run.total} 项已完成</small></div><small>${run.active.size} 项进行中</small></div>${fill((100 * run.done) / run.total)}</section>`;
   if (!results.length)
     return `<section class="stage"><div class="between"><div class="overview"><h2>网站连通性</h2><small>还没有检测记录</small></div>${action('all', '检测全部 ' + (sites().length + baseChecks.length) + ' 项' + I('next', 14), 'link')}</div></section>`;
   const failed = failures().length;
   const counts = [
-    ['good', '正常', '#0fa687'],
-    ['warm', '受限或待核实', '#df961e'],
-    ['bad', '异常', '#dc5563'],
+    ['good', '可用', '#0fa687'],
+    ['warm', '受限', '#df961e'],
+    ['bad', '不通', '#dc5563'],
     ['neutral', '未确认', '#8190a9'],
   ]
     .map(([code, label, color]) => {
       const matching = results.filter((r) => status(r)[1] === code);
       if (!matching.length) return '';
-      const txt = matching.every((r) => r.state === matching[0].state) ? status(matching[0])[0] : label;
-      return `<span>${point(color)}<b>${matching.length}</b> ${txt}</span>`;
+      return `<span>${point(color)}<b>${matching.length}</b> ${label}</span>`;
     })
     .join('');
   return `<section class="summary between"><div class="overview"><h2>各站最近结果</h2><div class="counts">${counts}</div></div><div class="functions"><div class="seg">${action('show', '全部 ' + sites().length, errorsOnly ? '' : 'sel')}${action('issues', '待查 ' + failed, errorsOnly ? 'sel' : '', failed ? '' : 'disabled')}</div>${action('retry', I('refresh', 15) + '重测待查项', 'link', failed ? '' : 'disabled')}</div></section>`;
@@ -310,10 +341,9 @@ function routePanel() {
   const filtered = routing.diff && selected ? rows.filter((r) => r.same === false) : rows;
   const table = filtered
     .map(({ id, host, route, lastHop, same }) => {
-      const node = nodeFor(lastHop);
       const status = !lastHop ? '未捕获' : same == null ? '已捕获' : same ? '一致' : '不同';
       return `<details><summary>${product(id, 18)}
-      <span class="routeNode">${node ? flag(node.country) : ''}${lastHop ? h(shortNode(lastHop)) : '—'}</span>
+      <span class="routeNode">${lastHop ? nodeTag(lastHop) : '—'}</span>
       <span class="${same == null ? 'dim' : same ? 'routeMatch' : 'routeDiff'}">${status}</span>${I('down', 14)}</summary>
       <p>${h(host)}　${h(route?.rule)}</p><p>${h(route?.chain.join(' → ') || '未捕获本次连接，无法确认路径')}</p></details>`;
     })
@@ -362,37 +392,64 @@ async function sampleRoutes() {
 }
 
 function detail(t) {
-  const r = last(t.id),
-    [label, tone, why] = status(r),
-    path = r?.route?.chain || [];
-  const line = path.map((name) => {
-    if (name === 'DIRECT') return '直连';
-    const node = nodeFor(name);
-    return node ? flag(node.country) + h(node.display) : `<b>${h(readable(name))}</b>`;
-  }).join(I('next', 12));
+  const r = last(t.id);
+  const [label, tone, why] = status(r);
+  const path = r?.route?.chain || [];
+  const bucket = bucketNames[tone] || '未确认';
   const statusCode = r?.status ? 'HTTP ' + r.status + ' · ' : '';
   const retry = r?.retry_after
     ? Math.max(0, Math.ceil(r.retry_after - (Date.now() - Date.parse(r.checked_at)) / 1000))
     : 0;
-  const stage = r && !r.available && r.stage && (!r.status || r.state === 'timeout') ? stages[r.stage] : '';
-  popup(
-    '网站检测详情',
-    `<section class="inspector">
-    <div class="s-head">${mark(t.id, 38)}${subline(h(t.name), h(t.host))}${chip(label, tone)}</div>
-    <div class="reason ${tone}-bg"><b>${statusCode}${label}${stage ? ' · ' + stage : ''}</b><p>${why}${retry ? ' 建议等待 ' + retry + ' 秒。' : ''}</p></div>
-    <div class="path"><div class="between"><h3>本次路径</h3>${path.length ? online('已捕获') : '<small>未捕获</small>'}</div>
-    <div class="hop">${I('monitor', 16)} 本机 ${mixedPort()} ${path.length ? I('next', 12) + line : ' · 暂无可确认的分流信息'}</div></div>
-    <div class="readouts">${pairs([
-      ['命中规则', text(r?.route?.rule)],
-      ['收到响应头', ms(r?.elapsed)],
-      ['检测来源', r?.trigger === 'auto' ? '自动巡检' : r?.trigger === 'manual' ? '手动检测' : '—'],
-      ['最近检测', checkedTime(r?.checked_at)],
-    ])}</div>
-    <div class="oneHistory"><div class="between"><h3>最近 24 次</h3><small>早 → 晚</small></div>${ticks(t.id, 24, true)}</div>
-    <div class="inspectact">${btn((r ? '重测 ' : '检测 ') + h(t.name), 'diag:one:' + t.id, 'refresh', 'soft')}</div>
-    </section>`,
-    'drawer detailsDialog',
-  );
+  const stage = r && !isUsable(r) && r.stage && (!r.status || r.state === 'timeout') ? stages[r.stage] : '';
+  const trigger = r?.trigger === 'auto' ? '自动巡检' : r?.trigger === 'manual' ? '手动检测' : '';
+  let chain = '<span class="v3noPath">未捕获到实际分流</span>';
+  if (path.length) {
+    chain = '<span class="step">本机 Clash</span>' + path.map((name, index) => {
+      const leaf = index === path.length - 1 && name !== 'DIRECT';
+      const inside = leaf ? nodeTag(name) : h(name === 'DIRECT' ? '直连' : name);
+      return `<span class="arrow">${I('next', 12)}</span><span class="step${leaf ? ' node' : ''}">${inside}</span>`;
+    }).join('');
+  }
+  const recent = (vm.diagnoses[t.id] || []).slice(-4).reverse();
+  const recentRows = recent.map((row) => {
+    const [rowLabel, rowTone] = status(row);
+    const rowClass = { good: 'v3ok', warm: 'v3warn', bad: 'v3bad', neutral: 'muted' }[rowTone] || 'muted';
+    const lastNode = row.route?.chain?.at(-1);
+    const route = lastNode
+      ? (lastNode === 'DIRECT' ? '<span class="muted">直连</span>' : h(nodeName(lastNode)))
+      : '<span class="muted">未捕获</span>';
+    const rowTrigger = row.trigger === 'auto' ? '自动巡检' : row.trigger === 'manual' ? '手动检测' : '';
+    return `<div class="v3row"><span>${checkedTime(row.checked_at)}</span><span class="${rowClass}">${h(bucketNames[rowTone])} · ${h(rowLabel)}</span><span>${Number.isFinite(row.elapsed) ? h(row.elapsed) + ' ms' : '—'}</span><span class="muted">${rowTrigger ? h(rowTrigger) + ' · ' : ''}${route}</span></div>`;
+  }).join('');
+  const dialog = $('#dialog');
+  dialog.className = 'probeUI centered v3detail';
+  dialog.innerHTML = `<div class="v3detailWrap">
+    <div class="v3detHead">
+      <div class="v3detTitle">${mark(t.id, 40)}<div><h2 id="dialogTitle">${h(t.name)}</h2><p>${h(t.host)} · ${h(t.group)}</p></div></div>
+      ${iconlink('close', '关闭', 'close')}
+    </div>
+    <div class="v3detTop">
+      <div class="v3detState">
+        <div class="v3stateLine">${r ? chip(`${bucket} · ${label}`, tone) : chip('未测', 'neutral')}${trigger ? chip(trigger, 'neutral') : ''}</div>
+        <div class="v3ms">${Number.isFinite(r?.elapsed) ? `${h(r.elapsed)}<small> ms</small>` : '—'}</div>
+        <div class="v3time">${checkedTime(r?.checked_at)}${r?.checked_at ? ` <span>· ${h(ageText(r.checked_at))}</span>` : ''}</div>
+        <p class="detailWhy">${r ? statusCode + h(why) + (stage ? ' · ' + h(stage) : '') + (retry ? ` · 建议等待 ${retry} 秒` : '') : h(why)}</p>
+      </div>
+      <div class="v3detPath">
+        <div class="between"><h3>实际分流</h3><span class="v3ruleLabel">${r?.route?.rule ? `命中规则：${h(r.route.rule)}` : '规则未捕获'}</span></div>
+        <div class="v3chain">${chain}</div>
+      </div>
+    </div>
+    <div class="v3hist"><div class="v3histHead"><h3>最近 24 次</h3><small>早 → 晚 · 最近 7 天</small></div>${ticks(t.id, 24, true)}</div>
+    <div class="v3histHead"><h3>最近记录</h3><small>最新 4 条</small></div>
+    ${recent.length ? `<div class="v3table"><div class="v3row head"><span>时间</span><span>结果</span><span>延时</span><span>检测方式 / 实际分流</span></div>${recentRows}</div>` : '<p class="v3empty">还没有检测记录。</p>'}
+    <div class="v3detFoot">
+      <span>最近结果保存在本机；点延时可以原地重测。</span>
+      <div><button type="button" class="btn white" data-act="close">关闭</button>${btn(r ? '重测 ' + h(t.name) : '检测 ' + h(t.name), 'diag:one:' + t.id, 'refresh', 'soft')}</div>
+    </div>
+  </div>`;
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
 }
 function infra() {
   const web = last('web'),
@@ -539,7 +596,7 @@ function picker() {
 }
 
 async function runChecks(keys, render) {
-  if (vm.diagnosticRun || vm.batch || vm.latencyPending.size || !keys.length)
+  if (vm.diagnosticRun || vm.retesting.size || vm.batch || vm.latencyPending.size || !keys.length)
     return toast('已有检测运行或未选择目标');
   $('#dialog').close();
   errorsOnly = false;
@@ -715,6 +772,42 @@ globalThis.document?.addEventListener('input', (event) => {
   else if (event.target.id === 'patrolSiteUrl') patrolDraft.url = event.target.value;
 });
 
+async function retestSite(id, render) {
+  const target = site(id);
+  if (!target || vm.retesting.has(id)) return;
+  if (vm.diagnosticRun) return toast('检测进行中');
+  vm.retesting.add(id);
+  proxyUnavailable = false;
+  render();
+  try {
+    let result;
+    try {
+      result = await api('diagnose', { kind: id });
+    } catch (error) {
+      result = {
+        ok: false,
+        available: false,
+        state: error.status === 409 ? 'busy' : 'unknown',
+        checked_at: new Date().toISOString(),
+      };
+    }
+    if (result.state === 'proxy') {
+      proxyUnavailable = true;
+      toast(`无法连接本机 ${mixedPort()}，请检查 Clash`);
+    } else if (result.skipped) {
+      toast(result.retry_after ? `${target.name} 正在限流冷却，约 ${result.retry_after} 秒后再试` : `${target.name} 正在等待，稍后再试`);
+    } else {
+      const history = (vm.diagnoses[id] ??= []);
+      history.push(result);
+      if (history.length > 24) history.shift();
+      toast(`${target.name}：${status(result)[0]}`);
+    }
+  } finally {
+    vm.retesting.delete(id);
+    if (vm.view === 'diagnostics') render();
+  }
+}
+
 export async function diagnosticAction(command, render, refresh) {
   const [, key, id, flag] = command.split(':');
   if (key === 'stop' && vm.diagnosticRun) {
@@ -814,6 +907,8 @@ export async function diagnosticAction(command, render, refresh) {
       return runChecks([...selection], render);
     case 'one':
       return runChecks([id], render);
+    case 'retest':
+      return retestSite(id, render);
     case 'both':
       return runChecks(baseChecks, render);
     case 'group':
@@ -851,3 +946,5 @@ export async function diagnosticAction(command, render, refresh) {
       return refresh(true);
   }
 }
+
+export { status as siteStatus, nodeName as nodePathName };

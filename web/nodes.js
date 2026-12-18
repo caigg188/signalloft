@@ -492,7 +492,7 @@ export async function nodeAction(action) {
 }
 
 function confirmProbe(kind, nodes = visible(), origin = 'nodes') {
-  if (vm.batch || vm.diagnosticRun || vm.latencyPending.size) return toast('已有检测运行中，请稍后再试');
+  if (vm.batch || vm.diagnosticRun || vm.retesting.size || vm.latencyPending.size) return toast('已有检测运行中，请稍后再试');
   const loaded = nodes.filter(canProbe);
   const list = [...new Map(loaded.map((n) => [n.name, n])).values()];
   if (!list.length) return toast('没有已载入的可测节点，请确认 Clash 连接或更新配置');
@@ -575,7 +575,7 @@ function results() {
 }
 
 async function runProbes({ rows, targets, origin, profile }, render, refresh) {
-  if (vm.batch || vm.diagnosticRun || vm.latencyPending.size) return toast('已有检测运行中，请稍后再试');
+  if (vm.batch || vm.diagnosticRun || vm.retesting.size || vm.latencyPending.size) return toast('已有检测运行中，请稍后再试');
   if (!profile || profile !== vm.net.profile_version) {
     $('#dialog').close();
     return toast('订阅快照已更新，请重新选择节点');
@@ -668,7 +668,7 @@ async function testLatency(ref, refresh) {
   const node = vm.nodes.find((n) => n.node_ref === ref);
   const pending = vm.latencyPending;
   if (!canProbe(node) || pending.has(ref)) return;
-  if (vm.batch || vm.diagnosticRun) return toast('已有检测运行中，请稍后再试');
+  if (vm.batch || vm.diagnosticRun || vm.retesting.size) return toast('已有检测运行中，请稍后再试');
   if (pending.size >= maxProbes) return toast(`最多同时测试 ${maxProbes} 个节点，请稍后再试`);
   const version = vm.net.profile_version;
   if (!version) return toast('请刷新节点列表后重试');
