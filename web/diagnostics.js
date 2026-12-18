@@ -623,7 +623,7 @@ function patrolSettings() {
       action(
         'auto-interval:' + m,
         intervalName(m),
-        m === s.interval_minutes ? 'selected' : '',
+        m === s.interval_minutes ? 'sel' : '',
         `aria-pressed="${m === s.interval_minutes}" ${busy}`,
       ),
     )
