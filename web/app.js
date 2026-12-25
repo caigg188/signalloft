@@ -18,7 +18,10 @@ import {
   nodeFor,
   last,
 } from './ui.js';
-import { home, exits, traffic, updateTraffic, updateCounts, listConnections } from './gateway.js';
+import {
+  home, exits, traffic, updateTraffic, updateCounts, listConnections,
+  drawExitFlow, exitConnectionAction,
+} from './gateway.js';
 import {
   filt, nodeList, showRows, resetNodeFilters, nodeDetail, nodeAction, refreshNodeDetail, confirmProbe, probeAction,
 } from './nodes.js';
@@ -119,11 +122,12 @@ function move() {
   $('#dialog').close();
   $('#ipDrawer').close();
   $('#tgDialog').close();
+  $('#exitConnections').close();
   render();
   if (vm.status && !vm.ipJob) refreshArchive(render).then((changed) => {
     if (changed) {
       project();
-      if (vm.view === 'nodes' || vm.view === 'report') render();
+      if (vm.view === 'nodes' || vm.view === 'report' || vm.view === 'exits') render();
     }
   });
   if (vm.view === 'usage' && vm.status) loadUsage(path === 'usage/settings');
@@ -157,7 +161,10 @@ function render() {
     updateNodeTop();
   }
   refreshNodeDetail();
-  if (hash === 'exits') updateCounts();
+  if (hash === 'exits') {
+    updateCounts();
+    requestAnimationFrame(drawExitFlow);
+  }
   if (hash === 'report') updateSourceSummary();
 }
 function warning(msg) {
@@ -180,6 +187,7 @@ async function refresh(force = false) {
       $('#fetchDialog').open ||
       $('#ipDrawer').open ||
       $('#tgDialog').open ||
+      $('#exitConnections').open ||
       vm.ipJob ||
       vm.ipBatch ||
       vm.batch ||
@@ -278,6 +286,7 @@ async function run(action) {
   if (action.startsWith('diag:')) return diagnosticAction(action, render, refresh);
   if (action.startsWith('node:')) return nodeAction(action);
   if (action.startsWith('probe:')) return probeAction(action, render, refresh);
+  if (action.startsWith('exitconn:')) return exitConnectionAction(action);
   const [key, val] = action.split('-'),
     n = vm.nodes[Number(val)];
   switch (key) {

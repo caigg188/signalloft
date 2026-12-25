@@ -38,7 +38,7 @@ class NetworkTest(unittest.TestCase):
     @patch("signalloft.clash_api.request")
     def test_dashboard_resolves_nested_groups_and_strips_secrets(self, get, run):
         self.doc["proxy-groups"][0]["proxies"] = ["US"]
-        self.doc["proxy-groups"].append({"name": "US", "hidden": True, "proxies": [self.name]})
+        self.doc["proxy-groups"].append({"name": "US", "type": "select", "hidden": True, "proxies": [self.name]})
         current_profile_path(self.cfg).write_text(yaml.safe_dump(self.doc))
         baseline = {"history": [{"time": "2026-12-15T10:00:00+08:00", "delay": 71}]}
         get.side_effect = [{"proxies": {"AI": {"now": "US", "all": ["US"]},
@@ -49,6 +49,11 @@ class NetworkTest(unittest.TestCase):
                            {"mode": "rule"}]
         r = network.snapshot(self.cfg, self.store)
         self.assertEqual([g["name"] for g in r["groups"]], ["AI"])
+        self.assertEqual([g["name"] for g in r["hidden_groups"]], ["US"])
+        self.assertEqual(r["hidden_groups"][0]["kind"], "select")
+        self.assertEqual(r["hidden_groups"][0]["path"], ["US", self.name])
+        self.assertEqual(r["hidden_groups"][0]["members"], 1)
+        self.assertTrue(r["hidden_groups"][0]["hidden"])
         self.assertEqual(r["groups"][0]["path"], ["AI", "US", self.name])
         self.assertEqual(r["groups"][0]["target"], self.name)
         n = r["nodes"][0]

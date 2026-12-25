@@ -145,7 +145,13 @@ test('AI and Google have separate pins, paths and diagnostic targets, even when 
   assert.equal(vm.nodes[49].role, '');
   assert.match(home(), /AI · 自动选择.*Google · 固定节点.*默认出口/s);
   assert.equal(scenes().length, 7);
-  assert.match(exits(), /viewBox="0 0 160 448"/);
+  const flow = exits();
+  assert.match(flow, /class="card exitFlow"/);
+  assert.match(flow, /class="ef-chain"/);
+  assert.match(flow, /data-act="exitconn:scene:/);
+  assert.match(flow, /data-act="exitconn:group:/);
+  assert.match(flow, /class="ef-gname">美国自动选择</);
+  assert.equal((flow.match(/class="ef-exit(?=[ "])/g) || []).length, 5);
   await diagnosticAction('diag:google');
   assert.match(elements['#dialog'].innerHTML, /当前选择.*Google.*节点 &lt;49&gt;/);
   assert.doesNotMatch(elements['#dialog'].innerHTML, /节点 &lt;52&gt;/);
@@ -155,13 +161,13 @@ test('AI and Google have separate pins, paths and diagnostic targets, even when 
   assert.deepEqual(rows(), [51, 52]);
   assert.deepEqual(vm.nodes[52].scenes, ['AI', 'Google', '流媒体']);
   const map = exits();
-  assert.match(map, /<b>自动选择<\/b>/);
-  assert.match(map, /<b>固定节点<\/b>/);
-  assert.equal((map.match(/class="destination /g) || []).length, 5);
+  assert.match(map, /自动选择/);
+  assert.match(map, /固定节点/);
+  assert.equal((map.match(/class="ef-exit(?=[ "])/g) || []).length, 4);
 
   vm.status.google.group = ai.name;
   assert.equal(scenes().length, 6);
-  assert.match(exits(), /viewBox="0 0 160 384"/);
+  assert.equal((exits().match(/class="ef-exit(?=[ "])/g) || []).length, 4);
   assert.match(home(), /AI \/ Google · 自动选择.*默认出口/s);
 });
 

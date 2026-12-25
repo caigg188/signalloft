@@ -169,7 +169,7 @@ def snapshot(config, store, *, include_system=True):
     if version and build._published_text(current_profile_path(config), version) is None:
         evidence = ""
         loaded = {}
-    nodes, groups = [], []
+    nodes, groups, hidden_groups = [], [], []
     for ref, raw in published_nodes(doc):
         name = raw["name"]
         node = registry.get(name)
@@ -186,13 +186,17 @@ def snapshot(config, store, *, include_system=True):
             **_latency(info),
         })
     for raw in doc.get("proxy-groups") or []:
-        # 隐藏的地区自动组仍在内核路径中，面板只列出可见组。
-        if raw.get("hidden"):
-            continue
         name = raw["name"]
         path, target = _resolve(name, proxies if evidence else {})
-        groups.append({"name": name, "kind": raw.get("type"), "path": path,
-                       "target": target, "members": len(raw.get("proxies", []))})
+        item = {"name": name, "kind": raw.get("type"), "path": path,
+                "target": target, "members": len(raw.get("proxies", []))}
+        # 隐藏的地区自动组仍在内核路径中，面板只列出可见组；但链路里的隐藏组
+        # 需要 kind / 选项数才能显示。运行标记组不是策略组，不进入这份元数据。
+        if raw.get("hidden"):
+            if not re.fullmatch(r"SignalLoft-[0-9a-f]{32}", name):
+                hidden_groups.append({**item, "hidden": True})
+            continue
+        groups.append(item)
     mode = (settings or {}).get("mode")
     # GLOBAL belongs to the core. Only expose a verified, published destination.
     global_target = ""
@@ -218,7 +222,8 @@ def snapshot(config, store, *, include_system=True):
             policies[key] = parts[2]
     dns = doc.get("dns") or {}
     return {
-        "ok": True, "nodes": nodes, "groups": groups, "profile_version": version,
+        "ok": True, "nodes": nodes, "groups": groups, "hidden_groups": hidden_groups,
+        "profile_version": version,
         "system": local_network(proxy_ports=config.get("local", {}).get("proxy_ports", ())) if include_system else None,
         "sites": sites.catalog(),
         "mode": mode, "global_target": global_target, "connected": bool(proxies), "runtime": evidence,

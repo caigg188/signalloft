@@ -259,9 +259,10 @@ function scheduleExpiry(render) {
 
 // A late response must not undo a detection, a profile change or a changed browser preference.
 export async function refreshArchive(render, force = false) {
-  if (!vm.status || !['nodes', 'report'].includes(vm.view)) return false;
+  if (!vm.status || !['nodes', 'report', 'exits'].includes(vm.view)) return false;
   if (!force && (vm.ipBatch || vm.ipJob)) return false;
-  const basicOnly = vm.view === 'nodes' && !preferences().recall;
+  // 代理出口只需要节点出口摘要（接入类型 / 是否核对）；不加载完整 IP 报告。
+  const basicOnly = vm.view === 'exits' || (vm.view === 'nodes' && !preferences().recall);
   if (!force && restoredRevision && restoredRevision === (basicOnly ? 'basic-' : '') + vm.status.ip_history_revision) return false;
   const request = ++generation;
   try {
@@ -282,7 +283,7 @@ export async function refreshArchive(render, force = false) {
     if (request !== generation) return false;
     restoredRevision = undefined;
     vm.ipHistoryError = error.message;
-    if (vm.view === 'nodes' || vm.ipHistory.size) toast(error.message);
+    if (vm.view === 'nodes' || vm.view === 'exits' || vm.ipHistory.size) toast(error.message);
   }
   return true;
 }
@@ -309,7 +310,7 @@ export function reconcileReports(profileChanged) {
 
 function repaint(render) {
   project();
-  if (vm.view === 'nodes' || vm.view === 'report') render();
+  if (vm.view === 'nodes' || vm.view === 'report' || vm.view === 'exits') render();
   if (drawer().open) showDrawer(drawer().dataset.ref);
 }
 async function detect(key, render, { choice, source, batch, services = Object.keys(products) } = {}) {
