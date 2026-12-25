@@ -202,9 +202,9 @@ class BuildTest(unittest.TestCase):
         ])
         self.assertEqual(groups["🤖 AI"]["default-selected"], "⚡ 美国自动选择")
         self.assertEqual(groups["🔍 Google"]["proxies"], [
-            *meta["ai_members"][:-1], rest[2].name, rest[3].name, rest[0].name,
+            rest[2].name, rest[3].name, rest[1].name,
         ])
-        self.assertEqual(groups["🔍 Google"]["default-selected"], "⚡ 美国自动选择")
+        self.assertNotIn("default-selected", groups["🔍 Google"])
         scene = ["🚀 节点选择", "⚡ 自动选择", *regions]
         for name in ("📱 通讯 / 社交", "🎬 流媒体", "💻 开发 / 技术"):
             self.assertEqual(groups[name]["proxies"], scene)
@@ -229,7 +229,7 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("default-selected", ai)
         google = next(g for g in profile["proxy-groups"] if g["name"] == "🔍 Google")
         self.assertNotIn("default-selected", google)
-        self.assertEqual(google["proxies"], ["🚀 节点选择", "⚡ 自动选择", "🇺🇸 美国", us.name])
+        self.assertEqual(google["proxies"], [us.name])
         self.assertIn(us.name, groups["🚀 节点选择"])
         self.assertNotIn("🇯🇵 日本", groups)
         self.assertNotIn("⚡ 日本自动选择", groups)
@@ -253,8 +253,10 @@ class BuildTest(unittest.TestCase):
             nodes[3].name, nodes[1].name, nodes[4].name, nodes[0].name,
         ])
         self.assertEqual(meta["ai_members"], ai["proxies"])
-        self.assertEqual(groups["🔍 Google"]["default-selected"], "⚡ 美国自动选择")
-        self.assertEqual(ai["proxies"][5:], groups["🇺🇸 美国"]["proxies"][1:])
+        self.assertNotIn("default-selected", groups["🔍 Google"])
+        self.assertEqual(groups["🔍 Google"]["proxies"], [
+            nodes[3].name, nodes[1].name, nodes[4].name, nodes[0].name, nodes[5].name,
+        ])
         self.assertNotIn("demo-a-美国|vless|标准|A区|x5", groups["⚡ 自动选择"]["proxies"])
         self.assertIn("demo-a-美国|vless|标准|A区|x5", groups["🇺🇸 美国"]["proxies"])
         self.assertNotIn("mixed-port", profile)
@@ -269,7 +271,7 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("default-selected", ai)
         self.assertEqual(ai["proxies"], ["🚀 节点选择", "⚡ 自动选择", "🇯🇵 日本", "🇹🇼 台湾"])
         self.assertNotIn("default-selected", groups["🔍 Google"])
-        self.assertEqual(groups["🔍 Google"]["proxies"], [*ai["proxies"], nodes[2].name, nodes[1].name])
+        self.assertEqual(groups["🔍 Google"]["proxies"], [nodes[2].name])
 
     def test_google_fixed_nodes_follow_region_order_even_with_paid_and_missing_regions(self):
         nodes = [make_node("x", region=region, extra=extra)
@@ -279,14 +281,39 @@ class BuildTest(unittest.TestCase):
         groups = {g["name"]: g for g in profile["proxy-groups"]}
         google = groups["🔍 Google"]
         self.assertEqual(google["type"], "select")
-        fixed = [name for region in ("🇺🇸 美国", "🇯🇵 日本", "🇹🇼 台湾")
+        fixed = [name for region in ("🇺🇸 美国", "🇯🇵 日本", "🇸🇬 新加坡")
                  for name in groups[region]["proxies"][1:]]
-        self.assertEqual(google["proxies"], [
-            "🚀 节点选择", "⚡ 自动选择", "⚡ 美国自动选择", "🇺🇸 美国",
-            "🇸🇬 新加坡", "🇯🇵 日本", "🇹🇼 台湾", *fixed,
-        ])
+        self.assertEqual(google["proxies"], fixed)
         self.assertEqual(len(fixed), 9)
+        self.assertNotIn(groups["🇹🇼 台湾"]["proxies"][1], google["proxies"])
         self.assertNotIn("🤖 AI / Google", groups)
+
+    def test_google_auto_uses_only_healthy_eligible_nodes_from_each_region(self):
+        us_ok = make_node("x", region="美国", extra="01|x1")
+        us_bad = make_node("x", region="美国", extra="02|x1")
+        us_paid = make_node("x", region="美国", extra="03|x5")
+        jp = make_node("x", region="日本", extra="01|x1")
+        sg_ok = make_node("x", region="新加坡", extra="01|x1")
+        nodes = [us_ok, us_bad, us_paid, jp, sg_ok]
+        google_auto = {
+            "美国": [us_ok.name, us_paid.name],
+            "日本": [],
+            "新加坡": [sg_ok.name],
+        }
+        profile, _ = build.build_profile(nodes, self.rules, self.base, None, 1, google_auto=google_auto)
+        groups = {g["name"]: g for g in profile["proxy-groups"]}
+        self.assertEqual(groups["⚡ Google 美国自动选择"]["proxies"], [us_ok.name])
+        self.assertNotIn("⚡ Google 日本自动选择", groups)
+        self.assertEqual(groups["⚡ Google 新加坡自动选择"]["proxies"], [sg_ok.name])
+        self.assertTrue(groups["⚡ Google 美国自动选择"]["hidden"])
+        self.assertEqual(groups["🔍 Google"]["default-selected"], "⚡ Google 美国自动选择")
+        manual = [n for region in ("🇺🇸 美国", "🇯🇵 日本", "🇸🇬 新加坡")
+                  for n in groups[region]["proxies"][1:]]
+        self.assertEqual(groups["🔍 Google"]["proxies"], [
+            "⚡ Google 美国自动选择", "⚡ Google 新加坡自动选择", *manual,
+        ])
+        self.assertNotIn(us_bad.name, groups["⚡ Google 美国自动选择"]["proxies"])
+        self.assertNotIn(us_paid.name, groups["⚡ Google 美国自动选择"]["proxies"])
 
     def test_google_ai_precedes_general_ai_and_youtube_keeps_streaming(self):
         rules = self.rules["rules"]

@@ -49,6 +49,7 @@ def load_base(path: str | Path) -> dict[str, Any]:
 def build_groups(
     nodes: list[Node], rules_doc: dict[str, Any], ai_preferred: dict[str, str] | None,
     max_auto_multiplier: float = 1.0,
+    google_auto: dict[str, list[str]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     # 全局自动还承载境外 DNS 和 STUN。不能让上游包装的直连进入自动组。
     candidates = [
@@ -114,9 +115,24 @@ def build_groups(
             ai_group = group
         elif include == "google":
             google_group = group
-            members = list(options)
-            for region in ("美国", "日本", "台湾"):
-                members.extend(region_nodes.get(region, []))
+            manual_nodes = [
+                name for region in ("美国", "日本", "新加坡")
+                for name in region_nodes.get(region, [])
+            ]
+            auto_names = [
+                name for region in ("美国", "日本", "新加坡")
+                for name in region_auto.get(region, [])
+                if name in set((google_auto or {}).get(region, []))
+            ]
+            members = [*options, *manual_nodes] if (manual_nodes or auto_names) else []
+            if not members:
+                # Keep the Google rules valid when the published node set has no
+                # US/JP/SG candidates at all (for example, a Hong Kong-only profile).
+                members = ["🚀 节点选择"]
+        elif isinstance(include, str) and include.startswith("google-auto:"):
+            region = include.split(":", 1)[1]
+            healthy = set((google_auto or {}).get(region, []))
+            members = [name for name in region_auto.get(region, []) if name in healthy]
         elif isinstance(include, str) and include.startswith("source:"):
             source = include.split(":", 1)[1]
             members = [n.name for n in nodes if n.source_id == source]
@@ -158,10 +174,10 @@ def build_groups(
     return groups, ai_group["proxies"] if ai_group else []
 
 
-def build_profile(nodes: list[Node], rules_doc: dict[str, Any], base: dict[str, Any], ai_preferred: dict[str, str] | None, max_auto_multiplier: float = 1.0, rule_provider_base: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+def build_profile(nodes: list[Node], rules_doc: dict[str, Any], base: dict[str, Any], ai_preferred: dict[str, str] | None, max_auto_multiplier: float = 1.0, rule_provider_base: str | None = None, google_auto: dict[str, list[str]] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     if not nodes:
         raise ValueError("no nodes to publish")
-    groups, ai_members = build_groups(nodes, rules_doc, ai_preferred, max_auto_multiplier)
+    groups, ai_members = build_groups(nodes, rules_doc, ai_preferred, max_auto_multiplier, google_auto=google_auto)
     if not groups:
         raise ValueError("no proxy groups generated")
     rules = []

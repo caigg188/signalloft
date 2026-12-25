@@ -5,6 +5,7 @@ import sqlite3
 import threading
 import time
 
+from . import google_auto
 from .config import current_profile_path, load_sources
 from .monitor import check_due, run_check
 from .refresh import RefreshManager
@@ -28,6 +29,7 @@ class Scheduler:
         self.exits = exits
         self.site_diagnostics = site_diagnostics
         self.site_runner = site_runner
+        self._google_auto_lock = threading.Lock()
         self._next_prune = 0
         self.ruleset_manager = ruleset_manager or RuleSetManager(config, store)
         self._stop = threading.Event()
@@ -83,6 +85,7 @@ class Scheduler:
             self.reminders.start(self.refresher)
         if not current_profile_path(self.config).exists() or self.refresher.running:
             return
+        self._tick_google_auto()
         if not self.config.get("monitor", {}).get("enabled", True):
             return
         if not check_due(self.config, self.store) or not self.store.check_lock.acquire(blocking=False):
@@ -96,3 +99,18 @@ class Scheduler:
             log.exception("scheduled google check failed")
         finally:
             self.store.check_lock.release()
+
+    def _tick_google_auto(self) -> None:
+        if not google_auto.due(self.config, self.store):
+            return
+        if not self._google_auto_lock.acquire(blocking=False):
+            return
+        threading.Thread(target=self._run_google_auto, daemon=True).start()
+
+    def _run_google_auto(self) -> None:
+        try:
+            google_auto.scan(self.config, self.store)
+        except Exception:
+            log.exception("google auto scan failed")
+        finally:
+            self._google_auto_lock.release()

@@ -19,19 +19,19 @@ SignalLoft 根据节点原名中的旗帜、简繁中文、英文地名、常见
 - `🛟 故障转移` 按香港、日本、美国、新加坡、台湾、其他地区的顺序回退，沿用各组的选择。有符合倍率上限的代理时，跳过只有高倍率节点的地区。
 - 地区组默认使用本区的自动选择，也可手动固定本区任一节点。没有合格候选时只列出手动选项，没有节点时省略该组。其他地区可能跨国家和地区切换。各区自动组只在组内引用，在 Verge 规则模式和面板分组列表中隐藏。自动检测间隔 300 秒，切换容差 50 ms，开启懒检测，首次加载仍会测速。
 - `🤖 AI` 覆盖 OpenAI、Claude、Copilot、Perplexity、Grok、Mistral、Hugging Face、Cursor、Midjourney、Poe、Muse、Meta AI 等。可直接固定美国节点。`ai.preferred` 指定的美国节点只影响 AI 的默认选择，保持在列表原位。
-- `🔍 Google` 覆盖 Google 搜索、账号、Gmail、Drive、Gemini、AI Studio、NotebookLM 和 DeepMind 等。Google 的 AI 专属规则先于通用海外 AI 分类匹配，YouTube 仍走流媒体。固定节点按**美国 → 日本 → 台湾**排列，每个地区沿用本区的节点顺序。新加坡可通过地区组选择。
+- `🔍 Google` 覆盖 Google 搜索、账号、Gmail、Drive、Gemini、AI Studio、NotebookLM 和 DeepMind 等。Google 的 AI 专属规则先于通用海外 AI 分类匹配，YouTube 仍走流媒体。Google 只保留三个自动选项：`⚡ Google 美国自动选择`、`⚡ Google 日本自动选择`、`⚡ Google 新加坡自动选择`。每个选项只收对应地区、倍率不高于上限且最近一次逐节点 Google 体检通过的节点：12 项 Google 服务可用、`google.com` 不被跳转到 CN/HK，且地理来源与地区一致。体检默认每 6 小时在后台执行（`google_auto.interval_hours`）；没有合格节点时省略该自动选项。自动选项后只列美国、日本、新加坡可手动固定的节点，不再列台湾。
 - `📱 通讯 / 社交`　Telegram、Discord、X/Twitter、Reddit
 - `🎬 流媒体`　YouTube、Netflix、Spotify
 - `💻 开发 / 技术`　GitHub、npm、PyPI、Docker、Cloudflare、Vercel、Stack Overflow、JetBrains、Microsoft Dev
 - `🍎 Apple`　默认 DIRECT
 
-在 Clash Verge 的规则模式下，分别展开 AI 和 Google。按原始顺序，两个组都先列出节点选择、自动选择、美国自动选择、美国、新加坡、日本、台湾，再列出各自可固定的节点。没有候选的选项会自动省略。
+在 Clash Verge 的规则模式下，AI 仍先列出节点选择、自动选择、美国自动选择、美国、新加坡、日本、台湾，再列出可固定的节点。Google 只列出三个 Google 专用自动选项，再列美国、日本、新加坡可固定的节点。没有候选的选项会自动省略。
 
-例如，某个美国节点能用 ChatGPT，但 Google 判断的地区不对，可以让 AI 继续用它，在 Google 组直接选一个具体的日本节点。此后切换日本组不会影响 Google。若选的是 `🇯🇵 日本`，Google 会跟随日本组的自动或手动选择。
+例如，某个美国节点能用 ChatGPT，但 Google 判断的地区不对，可以让 AI 继续用它，在 Google 组改选 `⚡ Google 日本自动选择` 或一个具体的日本节点。Google 专用自动组每 300 秒用 `www.gstatic.com/generate_204` 测速，在体检合格的本区节点里选延迟最低的，切换容差 50 ms，开启懒检测；体检失败的节点会在下一次重建时移出候选。
 
-**从旧版升级**时，在 Verge 更新「本机聚合」后，请分别核对两个新组。旧 `🤖 AI / Google` 的手动选择不会自动复制。Google 和没有可用首选节点的 AI 默认使用 `⚡ 美国自动选择`，缺少合格美国候选时跟随 `🚀 节点选择`。
+**从旧版升级**时，在 Verge 更新「本机聚合」后，请分别核对两个新组。旧 `🤖 AI / Google` 的手动选择不会自动复制。Google 默认使用 `⚡ Google 美国自动选择`（不可用时自动移除该默认项），没有可用首选节点的 AI 默认使用 `⚡ 美国自动选择`，缺少合格美国候选时跟随 `🚀 节点选择`。
 
-通讯、流媒体和开发默认跟随 `🚀 节点选择`。六个应用组都可以单独选 `⚡ 自动选择`，继续使用全局自动策略。测速只反映检测目标的连通性和延迟，不能保证具体服务可用。
+通讯、流媒体和开发默认跟随 `🚀 节点选择`。AI 和其他场景组仍可单独选 `⚡ 自动选择`，继续使用全局自动策略。Google 使用上面的三个 Google 专用自动组。测速只反映检测目标的连通性和延迟，不能保证具体服务可用。
 
 以上默认值用于首次选择或旧选项消失时。Verge 保留的有效选择优先。升级后仍固定在某个节点时，可直接点选相应的自动选择。手动固定的节点若暂时超时，不会自动改选其他节点。
 

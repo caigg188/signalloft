@@ -470,6 +470,10 @@ class RefreshManager:
             raise FormatError("没有可用节点")
         if len({n.name for n in nodes}) != len(nodes):
             raise FormatError("聚合内节点重名，请调整来源名称")
+        google_auto_state = state.get("google_auto") or {}
+        google_auto = google_auto_state.get("eligible")
+        if not isinstance(google_auto, dict):
+            google_auto = None
         profile, meta = build.build_profile(
             nodes,
             build.load_rules(Path(cfg["paths"]["rules"]), cfg.get("local", {}).get("proxy_domains", ())),
@@ -477,6 +481,7 @@ class RefreshManager:
             cfg.get("ai", {}).get("preferred"),
             float(cfg.get("ai", {}).get("max_auto_multiplier", 1)),
             rule_provider_base=f"http://127.0.0.1:{cfg['server']['port']}/rulesets/{cfg['server']['sub_token']}",
+            google_auto=google_auto,
         )
         for name, provider in profile.get("rule-providers", {}).items():
             if str(provider.get("url", "")).startswith(f"http://127.0.0.1:{cfg['server']['port']}/rulesets/"):
@@ -491,6 +496,7 @@ class RefreshManager:
             generated_at=util.iso(),
             profile_hash=profile_hash,
             profile=meta,
+            google_auto_applied=google_auto_state.get("checked_at"),
             usage_index=published_index(nodes, profile["proxy-groups"], profile_hash),
             last_build_at=util.iso(),
             last_error="",
@@ -515,6 +521,7 @@ class RefreshManager:
                 "source_error",
                 "profile",
                 "profile_hash",
+                "google_auto_applied",
                 "generated_at",
                 "usage_index",
                 "last_build_at",
@@ -589,6 +596,9 @@ class RefreshManager:
         if not current_profile_path(self.config).exists():
             return bool(srcs) and (not state.get("last_error") or self.retry_due())
         if any(state.get(k) != v for k, v in self._template_versions().items()):
+            return True
+        google_auto = state.get("google_auto") or {}
+        if google_auto.get("checked_at") != state.get("google_auto_applied"):
             return True
         return self._sources_due(state, srcs)
 

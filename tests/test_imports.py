@@ -1029,8 +1029,9 @@ class PublicationTest(unittest.TestCase):
             self.assertEqual(proxy["name"], row["name"])
             self.assertIn(row["name"], groups[f"⚡ {group}自动选择"])
             self.assertEqual(row["name"] in groups["🤖 AI"], code == "US")
-            self.assertEqual(row["name"] in groups["🔍 Google"], code in regions)
-        fixed = [n for region in ("美国", "日本", "台湾") for n in groups[f"⚡ {region}自动选择"]]
+            self.assertEqual(row["name"] in groups["🔍 Google"], code in ("US", "JP"))
+        fixed = [n for region in ("美国", "日本", "新加坡")
+                 for n in groups.get(f"⚡ {region}自动选择", [])]
         self.assertEqual(groups["🔍 Google"][-len(fixed):], fixed)
         self.assertEqual(self.store.state["profile"]["regions"], {"美国": 11, "日本": 8, "台湾": 8, "其他": 1})
         self.assertEqual(len(groups["⚡ 自动选择"]), 28)

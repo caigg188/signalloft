@@ -99,11 +99,11 @@ def parse_geo(name: str, data: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def collect_geo(proxy: str) -> tuple[list[dict[str, Any]], list[str]]:
+def collect_geo(proxy: str, timeout: int = 20) -> tuple[list[dict[str, Any]], list[str]]:
     opener = _opener(proxy)
     rows, errors = [], []
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        futures = [(name, pool.submit(fetch, url, opener)) for name, url in GEO_SOURCES]
+        futures = [(name, pool.submit(fetch, url, opener, timeout)) for name, url in GEO_SOURCES]
     for name, fut in futures:
         res = fut.result()
         if res["status"] != 200 or res["error"]:
@@ -145,19 +145,21 @@ def check_geo(rows: list[dict[str, Any]], errors: list[str], expected_country: s
     return issues
 
 
-def _timed_fetch(url, opener):
+def _timed_fetch(url, opener, timeout=20):
     start = time.monotonic()
-    result = fetch(url, opener)
+    result = fetch(url, opener, timeout=timeout)
     return {**result, "elapsed": round((time.monotonic() - start) * 1000)}
 
 
-def check_services(proxy: str) -> tuple[list[str], list[dict[str, Any]]]:
+def check_services(proxy: str, *, service_names: set[str] | None = None,
+                   timeout: int = 20) -> tuple[list[str], list[dict[str, Any]]]:
     opener = _opener(proxy)
     issues, results = [], []
+    selected = [row for row in SERVICES if service_names is None or row[0] in service_names]
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         futures = [
-            (name, url, allowed, inspect_search, inspect_region, pool.submit(_timed_fetch, url, opener))
-            for name, url, allowed, inspect_search, inspect_region in SERVICES
+            (name, url, allowed, inspect_search, inspect_region, pool.submit(_timed_fetch, url, opener, timeout))
+            for name, url, allowed, inspect_search, inspect_region in selected
         ]
     for name, url, allowed, inspect_search, inspect_region, fut in futures:
         res = fut.result()
@@ -182,10 +184,11 @@ def check_services(proxy: str) -> tuple[list[str], list[dict[str, Any]]]:
     return issues, results
 
 
-def run_checks_via(proxy: str, expected_country: str) -> dict[str, Any]:
-    rows, geo_errors = collect_geo(proxy)
+def run_checks_via(proxy: str, expected_country: str, *, service_names: set[str] | None = None,
+                   timeout: int = 20) -> dict[str, Any]:
+    rows, geo_errors = collect_geo(proxy, timeout)
     issues = check_geo(rows, geo_errors, expected_country)
-    svc_issues, services = check_services(proxy)
+    svc_issues, services = check_services(proxy, service_names=service_names, timeout=timeout)
     issues += svc_issues
     return {"ok": not issues, "issues": issues, "geo": rows, "geo_errors": geo_errors, "services": services}
 

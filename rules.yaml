@@ -1,7 +1,8 @@
 # 本机聚合订阅的分组与分流规则。include 在生成订阅时展开。
 # all 在固定选项后列出所有代理。region:地区 只追加本区代理。
 # auto:地区 严格限制地区和倍率。全局 auto 还承载境外 DNS 和 STUN。
-# ai 追加美国节点，google 按美国、日本、台湾的顺序追加节点。默认选项与显示顺序独立。
+# ai 追加美国节点，google 按美国、日本、新加坡的顺序追加节点。默认选项与显示顺序独立。
+# google-auto:地区 只接收最近 Google 体检通过的本区低倍率节点；没有结果时省略该自动组。
 rule-providers:
   ai-openai:
     type: http
@@ -115,8 +116,11 @@ proxy-groups:
   - name: "🔍 Google"
     type: select
     include: google
-    default-selected: "⚡ 美国自动选择"
-    proxies: *ai_regions
+    default-selected: "⚡ Google 美国自动选择"
+    proxies:
+      - "⚡ Google 美国自动选择"
+      - "⚡ Google 日本自动选择"
+      - "⚡ Google 新加坡自动选择"
 
   - name: "📱 通讯 / 社交"
     type: select
@@ -180,6 +184,23 @@ proxy-groups:
   - <<: *auto
     name: "⚡ 其他自动选择"
     include: "auto:其他"
+    hidden: true
+
+  # Google 专用自动组：候选由 SignaLoft 的逐节点 Google 体检结果过滤。
+  # 只让未送中、地区匹配且 Google 服务可用的本区低倍率节点进入。
+  - <<: *auto
+    name: "⚡ Google 美国自动选择"
+    include: "google-auto:美国"
+    hidden: true
+
+  - <<: *auto
+    name: "⚡ Google 日本自动选择"
+    include: "google-auto:日本"
+    hidden: true
+
+  - <<: *auto
+    name: "⚡ Google 新加坡自动选择"
+    include: "google-auto:新加坡"
     hidden: true
 
 rules:
