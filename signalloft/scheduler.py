@@ -83,6 +83,8 @@ class Scheduler:
             self.refresher.start(force=False, reason="scheduled")
         if self.reminders and not self.refresher.running:
             self.reminders.start(self.refresher)
+        if not self.refresher.running:
+            self.refresher.retry_notifications()
         if not current_profile_path(self.config).exists() or self.refresher.running:
             return
         self._tick_google_auto()

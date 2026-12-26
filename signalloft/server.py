@@ -156,6 +156,7 @@ class SignalLoftApp:
         for src in inventory:
             sid = src["id"]
             s = state.get("sources", {}).get(sid, {})
+            policy = state.get("selections", {}).get(sid, {})
             usage = s.get("usage") or {}
             upload = usage.get("upload")
             download = usage.get("download")
@@ -182,6 +183,12 @@ class SignalLoftApp:
                 "skipped": s.get("skipped", 0),
                 "skip_reasons": s.get("skip_reasons", {}),
                 "candidate": s.get("candidate"),
+                "needs_review": bool(s.get("needs_review")),
+                "review": s.get("review"),
+                "incident": s.get("incident"),
+                "strategy": policy.get("strategy", "smart") if policy and src.get("kind") != "manual" else None,
+                "authorized": subscriptions.authorized(cfg, src, policy),
+                "pending_recovery": bool(s.get("ok") and state.get("alerts", {}).get(sid, {}).get("alerted")),
                 "future": state.get("selections", {}).get(sid, {}).get("future", True),
                 "revision": subscriptions.revision(inventory, state, sid, base=base),
                 **fetch_routes.status(src, routes),
@@ -666,6 +673,10 @@ class Handler(BaseHTTPRequestHandler):
         if action == "remove" and set(body) == {"source", "revision"}:
             with tg_channel.dispatch:
                 return {"ok": True, **manager.remove(source, revision)}
+        if action == "matching" and set(body) == {"source", "revision", "strategy"}:
+            if not manager.save_matching(source, revision, body["strategy"]):
+                raise Conflict("正在更新聚合订阅，请稍后保存")
+            return {"ok": True}
         if action == "reset" and set(body) == {"source", "revision", "rule"}:
             if not manager.save_reset_rule(source, revision, body["rule"]):
                 raise Conflict("正在更新聚合订阅，请稍后保存")
@@ -718,7 +729,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if action == "preview":
                         result = self.app.imports.preview(body)
-                    elif action == "commit" and set(body) == {"ticket", "selected", "future"}:
+                    elif action == "commit" and set(body) - {"remember", "confirm_pins"} == {"ticket", "selected", "future"}:
                         result = self.app.imports.commit(**body)
                     elif action == "discard" and set(body) == {"ticket"}:
                         self.app.imports.sessions.pop(body["ticket"], None)
@@ -750,7 +761,7 @@ class Handler(BaseHTTPRequestHandler):
         if re.fullmatch(
             r"/api/(?:telegram/(?:contacts|bot|profile|begin|poll|cancel|link|manual|recipient|challenge|verify|"
             r"preview|save|test|pause|remove|disconnect)|imports/(?:preview|commit|profiles|discard)|"
-            r"sources/(?:routes|mode|reset|cached|impact|remove)|setup/(?:finish|status|detect|release|install|cancel|copy|connect))", path
+            r"sources/(?:routes|mode|matching|reset|cached|impact|remove)|setup/(?:finish|status|detect|release|install|cancel|copy|connect))", path
         ):
             self._onboarding(path)
             return

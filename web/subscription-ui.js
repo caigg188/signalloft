@@ -28,6 +28,7 @@ function sourceRow(s, index) {
   const failedAt = s.last_failure_at || s.last_attempt_at;
   const status = running
     ? `<span class="blue result spinning">${I('refresh',15)}${stage[progress?.stage] || '正在刷新'}</span>`
+    : fail && s.needs_review ? `<button class="bad result" ${act('nodes',s)}>${I('clock',15)}等待确认${I('next',13)}</button>`
     : fail ? `<button class="bad result rt-status" ${act('result',s)} title="${h(failedAt)}">${I('error',15)}${when(failedAt,'').slice(-8)} 刷新失败${I('next',13)}</button>`
     : manual ? '<small>保存在本机</small>'
     : s.ok ? `<button class="mint result rt-status" ${act('result',s)}>${I('good',15)}${routeResult(s)}${I('next',13)}</button>` : '<small>等待首次刷新</small>';
@@ -38,9 +39,10 @@ function sourceRow(s, index) {
   const reasons = Object.entries(detail.skip_reasons || {}).map(([name, count]) => `${name} ${count} 项`).join('，');
   const fallback = progress?.fallback && running;
   const issue = fail ? `<div class="reason">${I('error',16)}<span>${h(s.error || '拉取失败')}${s.stale ? `，已保留上次的 ${s.nodes} 个节点` : ''}</span>
-      ${s.attempts?.at(-1)?.missing || s.error?.includes('拉取节点') ?
+      ${s.needs_review ? `<button class="quiet" ${act('nodes',s)}>核对节点${I('next',14)}</button>` :
+        s.attempts?.at(-1)?.missing ?
         `<button class="quiet" ${act('change',s)}>更换节点${I('next',14)}</button>` :
-        /节点|选择|密钥/.test(s.error) && !s.attempts?.at(-1)?.error ?
+        !s.attempts?.at(-1)?.error ?
         `<button class="quiet" ${act('nodes',s)}>核对节点${I('next',14)}</button>` :
         `<button class="quiet" ${act('route',s)}>调整拉取方式${I('next',14)}</button>`}</div>` : '';
   return `<div class="subscriptionRow"><div class="gridLine">
@@ -54,9 +56,15 @@ function sourceRow(s, index) {
     <div class="rowControls">${manual ? '' : `<button ${act('refresh',s)} aria-label="刷新 · ${h(s.label)}" class="btn white refreshBtn ${running ? 'spinning' : ''}" ${busy() ? 'disabled' : ''}>${I('refresh',15)}<span>${running ? '刷新中' : '刷新'}</span></button>`}
       <button ${act('nodes',s)} class="quiet blue">调整节点</button>
       <div class="more"><button class="icoBtn" ${act('menu',s)} aria-expanded="${menu === s.id}" aria-label="更多操作 · ${h(s.label)}">${I('dot3',19)}</button>
-        ${menu === s.id ? `<div class="popover"><button ${act('delete',s)} class="quiet red">${I('bin',16)}删除订阅</button></div>` : ''}</div>
+        ${menu === s.id ? `<div class="popover">
+          ${s.authorized ? `<button ${act('forget',s)} class="quiet">关闭同类自动沿用</button>` : ''}
+          ${s.strategy ? `<button ${act('matching',s)} class="quiet">${s.strategy === 'strict' ? '启用智能匹配' : '仅精确匹配和换址'}</button>` : ''}
+          <button ${act('delete',s)} class="quiet red">${I('bin',16)}删除订阅</button></div>` : ''}</div>
     </div></div>
     ${fallback ? `<div class="tipline">${I('clock',15)}${route[progress.fallback]}失败，正在尝试${route[progress.stage]}</div>` : issue}
+    ${s.needs_review ? `<small class="skipNote">${s.review?.suggested ? `可沿用 ${s.review.suggested} 个　新增可选 ${s.review.new} 个　` : ''}累计 ${s.incident?.count || 1} 次 · ${when(s.next_refresh_at,'稍后')} 复查</small>` : ''}
+    ${s.authorized ? `<small class="skipNote">已允许同类参数自动沿用${s.review?.auto ? ' · 本次已沿用' : ''}</small>` : ''}
+    ${s.pending_recovery ? '<small class="skipNote">来源已恢复 · 通知回执待核对</small>' : ''}
     ${detail.skipped ? `<small class="skipNote">${s.candidate ? '本次候选' : '上次导入'}共 ${detail.raw_count} 项，跳过 ${detail.skipped} 项　${h(reasons)}</small>` : ''}
     </div>`;
 }
@@ -132,7 +140,10 @@ function follow(ticket, ui, pending) {
     const row = rows[0];
     if (!current || (!rows.length && !current.error)) summary = '未能确认本次刷新结果，请核对最近成功时间';
     else if (current.error) summary = '刷新失败 · ' + current.error;
-    else if (!current.only) summary = `刷新完成　${good} 个成功，${rows.length-good} 个失败`;
+    else if (!current.only) {
+      const review = rows.filter(row => row.needs_review).length;
+      summary = `聚合已生成　来源 ${good} 个成功，${review} 个待确认，${rows.length-good-review} 个失败`;
+    }
     else if (!row.ok) summary = `刷新失败 · ${row.error}${row.stale ? '，已保留上次快照' : ''}`;
     else summary = `${routeResult(row)} · ${row.changed ? `${row.nodes} 个节点（${row.delta > 0 ? '+' : ''}${row.delta}）` : '内容未变'}`;
     if (current?.done && !current.error) {
@@ -202,6 +213,20 @@ async function subscriptionAction(action, ui) {
   switch (key) {
     case 'clear': summary = ''; break;
     case 'menu': menu = menu === s.id ? null : s.id; break;
+    case 'forget':
+    case 'matching': {
+      if (busy()) return;
+      saving = true;
+      const strategy = key === 'forget' || s.strategy === 'strict' ? 'smart' : 'strict';
+      try {
+        await api('sources/matching', {source:s.id, revision:s.revision, strategy});
+        toast(key === 'forget' ? '已关闭同类自动沿用' : strategy === 'strict' ? '仅沿用精确匹配和换址' : '已启用智能匹配，首次变化需确认');
+      } finally {
+        saving = false;
+        await ui.refresh(true);
+      }
+      return;
+    }
     case 'route':
     case 'change': return openRoute(s,ui,key === 'change');
     case 'result': {

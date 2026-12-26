@@ -20,12 +20,13 @@ def _suffixes():
     return PublicSuffixList()
 
 
-def domain(server):
+def domain(server, *, stable=False):
     host = server.lower().rstrip(".")
     label, _, suffix = host.partition(".")
-    if (len(host) > 253 or not re.fullmatch(r"[a-z0-9][a-z0-9-]{14,61}[a-z0-9]", label)
-            or len(set(label)) < 8 or label.startswith("xn--")
-            or ("-" in label and not re.search(r"[a-z0-9]{8,}", label))
+    if not stable and (not re.fullmatch(r"[a-z0-9][a-z0-9-]{14,61}[a-z0-9]", label)
+                       or len(set(label)) < 8 or ("-" in label and not re.search(r"[a-z0-9]{8,}", label))):
+        return None
+    if (len(host) > 253 or label.startswith("xn--") or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", label)
             or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", suffix)
             or suffix.endswith((".internal", ".lan", ".local", ".localhost", ".arpa"))
             or not _suffixes().privatesuffix(suffix)):
@@ -33,14 +34,14 @@ def domain(server):
     return suffix
 
 
-def _candidates(config, nodes, pin=None):
+def _candidates(config, nodes, pin=None, *, stable=False):
     names = Counter(n.original_name for n in nodes)
     hosts = Counter(n.proxy["server"].lower().rstrip(".") for n in nodes)
     secret = config["server"]["sub_token"].encode()
     for i, node in enumerate(nodes):
         params = formats.connection_parameters(node.proxy)
         host = params.pop("server")
-        suffix = domain(host)
+        suffix = domain(host, stable=stable)
         name = node.original_name
         # A legacy restriction may narrow recognition, never bypass the batch check.
         if pin is not None and (not isinstance(pin, str) or suffix != pin.lower()):
@@ -68,6 +69,85 @@ def unselected(config, nodes, chosen):
     return groups
 
 
+def binding(config, source):
+    """Never carry a template approval across a change of feed or subscription key."""
+    data = json.dumps([source["id"], source.get("url")]).encode()
+    return hmac.new(config["server"]["sub_token"].encode(), b"feed-v1\0" + data, hashlib.sha256).hexdigest()
+
+
+def _rotated(a, b):
+    a, b = a.partition(".")[0].lower(), b.partition(".")[0].lower()
+    return sum(x != y for x, y in zip(a, b)) * 2 >= max(len(a), len(b))
+
+
+def _transition(old, new):
+    """Only the reviewed AnyTLS field transitions, never a general list of ignored keys."""
+    if (old.protocol != "anytls" or new.protocol != old.protocol or
+            (old.region, old.region_group, old.multiplier) != (new.region, new.region_group, new.multiplier)):
+        return ()
+    a, b = (formats.connection_parameters(n.proxy) for n in (old, new))
+    if (not isinstance(a.get("sni"), str) or not a["sni"].strip() or a.get("udp") is not True
+            or a.get("disable-sni") or a.get("tls") is False):
+        return ()
+    a.pop("server")
+    b.pop("server")
+    fields = []
+    if "client-fingerprint" not in a and b.get("client-fingerprint") == "chrome":
+        fields.append("client-fingerprint")
+        del b["client-fingerprint"]
+    if a.get("udp-over-tcp") is True and "udp-over-tcp" not in b:
+        fields.append("udp-over-tcp")
+        del a["udp-over-tcp"]
+    # Typed comparison also distinguishes booleans from integers.
+    return tuple(fields) if json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True) else ()
+
+
+def template_batch(config, source, prior, nodes, evidence, unavailable, missing, old_total):
+    """Suggest a complete, uniform batch. Hidden rows count only in the denominator."""
+    if not missing or not isinstance(evidence, dict):
+        return {}, None
+    pin = source.get("rotating_server_suffix")
+    old = {prior[j].original_name: (j, pool)
+           for j, pool, _, _ in _candidates(config, prior, pin, stable=True)}
+    previous_hosts = {n.proxy["server"].lower().rstrip(".") for n in prior}
+    new_hosts = {n.proxy["server"].lower().rstrip(".") for n in nodes}
+    hidden_hosts = set()
+    for group in evidence.values():
+        if not isinstance(group, dict) or not all(isinstance(v, str) for v in group.values()):
+            return {}, None
+        hidden_hosts.update(group.values())
+    batch = {}
+    transition = None
+    for i, pool, _, host in _candidates(config, nodes, pin, stable=True):
+        n = nodes[i]
+        if i in unavailable or n.original_name not in old or host in hidden_hosts:
+            continue
+        j, old_pool = old[n.original_name]
+        if pool != old_pool:
+            continue
+        prev = prior[j]
+        a, b = (item.proxy["server"].lower().rstrip(".") for item in (prev, n))
+        if a != b and (not domain(a) or not domain(b) or a in new_hosts or b in previous_hosts or not _rotated(a, b)):
+            continue
+        fields = _transition(prev, n)
+        if not fields:
+            continue
+        if transition and transition != (pool, fields):
+            return {}, None
+        transition = (pool, fields)
+        batch[i] = prev
+    if len(batch) != missing:
+        return {}, None
+    pool, fields = transition
+    suffix = domain(next(iter(batch.values())).proxy["server"], stable=True)
+    total = sum(domain(n.proxy["server"], stable=True) == suffix for n in prior) + len(evidence.get(pool, {}))
+    # A snapshot without evidence for every hidden address cannot rule out reuse.
+    if len(batch) < 3 or len(batch) * 2 <= total or len(prior) + len(hidden_hosts) != old_total:
+        return (batch if len(batch) == len(prior) else {}), None
+    return batch, {"version": 1, "protocol": "anytls", "feed": binding(config, source),
+                   "pool": pool, "fields": list(fields)}
+
+
 def pairs(config, prior, nodes, evidence, unavailable, pin=None):
     """Yield selected pairs only when a majority of the same pool changes together."""
     if not isinstance(evidence, dict):
@@ -93,10 +173,8 @@ def pairs(config, prior, nodes, evidence, unavailable, pin=None):
         if j is not None:
             if i in unavailable:
                 continue
-            a = prior[j].proxy["server"].partition(".")[0].lower()
-            b = nodes[i].proxy["server"].partition(".")[0].lower()
             # Reject sequential renumbering and changes to a short shard identifier.
-            if sum(x != y for x, y in zip(a, b)) * 2 < max(len(a), len(b)):
+            if not _rotated(prior[j].proxy["server"], nodes[i].proxy["server"]):
                 continue
             matches[pool].append((i, j))
         changes[pool] += 1

@@ -322,11 +322,17 @@ def selection(config, nodes, selected, future, *, source=None, previous=None):
         "endpoints": sorted({identity(config, n, True) for n in excluded}) if future else [],
     }
     # Keep exclusions even while a provider is temporarily omitting those rows.
-    previous = previous if future and previous and previous.get("future") else {}
-    if previous:
+    previous = previous or {}
+    if future and previous.get("future"):
         for key in ("exclude", "endpoints"):
-            policy[key] = sorted(set(policy[key]).union(previous[key]))
+            restored = {identity(config, nodes[i], key == "endpoints") for i in selected}
+            policy[key] = sorted(set(policy[key]).union(set(previous[key]) - restored))
     if source and source.get("kind", "remote") == "remote":
+        policy["feed"] = rotation.binding(config, source)
+        if previous.get("strategy") == "strict":
+            policy["strategy"] = "strict"
+        elif previous.get("feed") == policy["feed"] and previous.get("template_grant"):
+            policy["template_grant"] = previous["template_grant"]
         # An excluded sibling sharing a name also makes rotation ambiguous for a locked selection.
         blocked = set(previous.get("excluded_names", []))
         blocked.difference_update(_excluded_name(config, nodes[i]) for i in selected)
@@ -349,12 +355,44 @@ def cached_nodes(cache):
         return []
 
 
-def compare(config, nodes, policy, cache=None, *, managed=False, source=None):
+def authorized(config, source, policy):
+    grant = policy.get("template_grant") or {}
+    return bool(isinstance(grant, dict) and grant.get("version") == 1 and grant.get("protocol") == "anytls"
+                and grant.get("feed") == policy.get("feed") == rotation.binding(config, source)
+                and policy.get("strategy") != "strict" and policy.get("key_id") == key_id(config))
+
+
+def _differences(prior, nodes, kinds):
+    """Only fixed categories may leave the comparison, never arbitrary field names or values."""
+    counts = Counter(n.original_name for n in prior)
+    old = {n.original_name: n for n in prior if counts[n.original_name] == 1}
+    names = Counter(n.original_name for n in nodes)
+    labels = {"server", "type", "port", "sni", "skip-cert-verify", "alpn", "udp",
+              "udp-over-tcp", "client-fingerprint", "ip-version"}
+    fields = {}
+    for i, (n, kind) in enumerate(zip(nodes, kinds)):
+        prev = old.get(n.original_name)
+        if kind not in ("suggested", "changed", "ambiguous") or not prev or names[n.original_name] != 1:
+            continue
+        a, b = (formats.connection_parameters(row.proxy) for row in (prev, n))
+        changes = set()
+        for key in a.keys() | b.keys():
+            if key not in a or key not in b or json.dumps(a[key], sort_keys=True) != json.dumps(b[key], sort_keys=True):
+                changes.add(key if key in labels else "auth" if key in ("password", "token", "uuid") else "other")
+        if (prev.region, prev.region_group, prev.multiplier) != (n.region, n.region_group, n.multiplier):
+            changes.add("region-rate")
+        fields[i] = sorted(changes)
+    return fields
+
+
+def compare(config, nodes, policy, cache=None, *, managed=False, source=None, pins=(), skipped=0):
     """Share exact matches and change detection between automatic sync and the editor."""
     prior = cached_nodes(cache)
     same_source = bool(nodes) and all(n.source_id == nodes[0].source_id for n in prior)
     verified = (same_source and (not cache or bool(prior)) and (not managed or bool(policy and prior))
                 and policy_current(config, prior or nodes, policy))
+    if source and policy and policy.get("feed") and policy["feed"] != rotation.binding(config, source):
+        verified = False
     remote = (verified and prior and cache.get("validated") is True and source
               and source.get("kind", "remote") == "remote" and (policy or not source.get("managed"))
               and all(n.source_id == source["id"] for n in nodes))
@@ -365,6 +403,7 @@ def compare(config, nodes, policy, cache=None, *, managed=False, source=None):
     exclude = set(policy.get("exclude", []))
     blocked = set(policy.get("endpoints", []))
     keys = [identity(config, n) for n in nodes]
+    lost_pins = (set(pins) & previous) - set(keys)
     endpoints = [identity(config, n, True) for n in nodes]
     old_endpoints = Counter(identity(config, n, True) for n in prior)
     new_endpoints = Counter(endpoints)
@@ -374,18 +413,19 @@ def compare(config, nodes, policy, cache=None, *, managed=False, source=None):
     excluded_rows = set()
     uncertain = set()
     potential = set()
+    batch, grant = {}, None
+    old_total = (cache or {}).get("raw_count", len(prior)) - len((cache or {}).get("skipped", []))
     if remote:
         potential = {i for i, n in enumerate(nodes) if rotation.domain(n.proxy["server"])}
-    if potential:
-        new_names = Counter(n.original_name for n in nodes)
         excluded_names = set(policy.get("excluded_names", []))
-        excluded_rows = {i for i in potential if _excluded_name(config, nodes[i]) in excluded_names}
+        excluded_rows = {i for i, n in enumerate(nodes) if _excluded_name(config, n) in excluded_names}
+        new_names = Counter(n.original_name for n in nodes)
         # Old policies cannot associate a rotating address with an excluded name.
         legacy_exclusions = bool(exclude and "excluded_names" not in policy)
         exact_names = {n.original_name for n, key in zip(prior, prior_keys) if key in found}
-        conflicts = {i for i in potential if nodes[i].original_name in exact_names
-                     or new_names[nodes[i].original_name] != 1}
-        uncertain = potential if legacy_exclusions else conflicts
+        conflicts = {i for i, n in enumerate(nodes) if n.original_name in exact_names or new_names[n.original_name] != 1}
+        uncertain = potential if legacy_exclusions else conflicts & potential
+    if potential:
         unavailable = excluded_rows | conflicts | {
             i for i in potential if keys[i] in found
             or keys[i] in exclude or endpoints[i] in old_endpoints or endpoints[i] in blocked
@@ -397,19 +437,36 @@ def compare(config, nodes, policy, cache=None, *, managed=False, source=None):
             keys[i] = prior_keys[j]
             found.add(prior_keys[j])
             rotated_names[nodes[i].original_name] = prior[j].name
+    if (remote and previous - found and not legacy_exclusions and policy.get("strategy") != "strict"
+            and len(previous) == len(prior) and policy.get("key_id") == key_id(config)
+            and cache.get("feed") == policy.get("feed") == rotation.binding(config, source)):
+        # An unchanged endpoint may be its own predecessor. The batch check rejects swaps.
+        taken = found | include | exclude
+        reserved = excluded_rows | conflicts | {
+            i for i, key in enumerate(keys) if key in taken
+            or endpoints[i] in blocked or new_endpoints[endpoints[i]] != 1
+        }
+        batch, grant = rotation.template_batch(config, source, prior, nodes, cache.get("rotation_evidence", {}),
+                                                reserved, len(previous - found), old_total)
     lost = bool(baseline and not found)
-    unresolved_names = {n.original_name for n, key in zip(prior, prior_keys) if key not in found}
+    unresolved_names = {n.original_name for n, key in zip(prior, prior_keys) if key not in found} if not batch else set()
     chosen, kinds = set(), []
     for i, (key, endpoint) in enumerate(zip(keys, endpoints)):
         if not verified:
             kind = "unknown"
-        elif key in found or (not lost and key in include):
-            kind = "retained" if key in found else "returning"
+        elif i in batch:
+            kind = "suggested"
+        elif key in found:
+            kind = "retained"
             chosen.add(i)
         elif i in excluded_rows and nodes[i].original_name in unresolved_names:
             kind = "ambiguous"
         elif key in exclude or i in excluded_rows:
             kind = "excluded"
+        elif not lost and key in include and endpoint not in blocked and i not in uncertain:
+            # A recycled connection from an older generation cannot override an explicit exclusion.
+            kind = "returning"
+            chosen.add(i)
         elif endpoint in old_endpoints or endpoint in blocked:
             # Even a unique endpoint only suggests a candidate. Never restore by name.
             kind = "changed" if old_endpoints[endpoint] == new_endpoints[endpoint] == 1 else "ambiguous"
@@ -418,10 +475,27 @@ def compare(config, nodes, policy, cache=None, *, managed=False, source=None):
             kind = "ambiguous"
         else:
             kind = "new"
-            if policy["future"] and not lost:
+            if policy["future"] and not lost and not batch:
                 chosen.add(i)
         kinds.append(kind)
+    fields = _differences(prior, nodes, kinds) if remote else {}
+    counts = Counter(kinds)
+    approved = bool(grant and grant == policy.get("template_grant"))
+    auto = (approved and not lost_pins and len(nodes) == old_total
+            and skipped <= len(cache.get("skipped", []))
+            and counts["retained"] + len(batch) == len(prior)
+            and not (set(counts) - {"retained", "suggested", "excluded"}))
+    review = {
+        "previous": len(baseline), "available_before": old_total, "available": len(nodes),
+        "matched": len(found), "suggested": len(batch), "missing": len(baseline - found) - len(batch),
+        "new": counts["new"], "excluded": counts["excluded"], "rotated": len(rotated_names),
+        "skipped": skipped, "pinned": len(lost_pins), "can_remember": bool(grant),
+        "approved": approved, "auto": auto,
+        "fields": sorted({field for changes in fields.values() for field in changes}),
+    }
+    rotated_names.update({nodes[i].original_name: n.name for i, n in batch.items()})
     return {
+        "review": review, "changes": fields, "grant": grant, "suggested": set(batch),
         "chosen": chosen, "kinds": kinds, "verified": verified, "rotated_names": rotated_names,
         "previous": len(baseline), "matched": len(found), "missing": len(baseline - found),
     }
@@ -439,20 +513,35 @@ def selected(config, parsed, chosen, *, remote):
     return filtered
 
 
-def apply(config, parsed, policy, cache=None, *, source=None):
+class SelectionIssue(FormatError):
+    def __init__(self, message, code, parsed=None, review=None):
+        super().__init__(message)
+        self.code, self.parsed, self.review = code, parsed, review
+
+
+def apply(config, parsed, policy, cache=None, *, source=None, pins=()):
     if not policy and not (cache or {}).get("validated"):
         # Legacy caches predating checked import have no verified selection baseline.
         return parsed
-    comparison = compare(config, parsed["nodes"], policy, cache, source=source)
+    comparison = compare(config, parsed["nodes"], policy, cache, source=source, pins=pins,
+                         skipped=len(parsed["skipped"]))
     chosen = comparison["chosen"]
+    review = comparison["review"]
+    if review["pinned"]:
+        raise SelectionIssue("指定拉取节点将失效，请核对选择", "pinned", parsed, review)
+    if comparison["suggested"]:
+        if not review["auto"]:
+            raise SelectionIssue("订阅参数批量变化，请核对原选择", "template", parsed, review)
+        chosen.update(comparison["suggested"])
     if not chosen:
         if policy and policy.get("key_id") and policy["key_id"] != key_id(config):
-            raise FormatError("选择密钥已更换，已暂停同步，请重新选择节点")
-        raise FormatError("已选节点全部失配，请重新选择")
+            raise SelectionIssue("选择密钥已更换，已暂停同步，请重新选择节点", "key_changed", parsed, review)
+        raise SelectionIssue("已选节点全部失配，请重新选择", "mismatch", parsed, review)
     if comparison["missing"] and any(k in ("changed", "ambiguous") for k in comparison["kinds"]):
-        raise FormatError("已选节点参数变化，请调整节点确认")
+        raise SelectionIssue("已选节点参数变化，请调整节点确认", "parameters", parsed, review)
     result = selected(config, parsed, chosen, remote=source is not None)
     result["rotated_names"] = comparison["rotated_names"]
+    result["review"] = review
     return result
 
 

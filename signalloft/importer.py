@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import build, fetch_routes, publication, sources, subscriptions
+from . import build, fetch_routes, network, publication, sources, subscriptions
 from .config import load_sources, load_yaml
 from .formats import MAX_ROWS, FormatError as ImportIssue
 from .regions import region_info
@@ -164,7 +164,7 @@ class Imports:
                 src.update(url=value, refresh_hours=hours, **settings)
         return src, value, replace
 
-    def _read(self, src, value, policy, route):
+    def _read(self, src, value, policy, route, pins=()):
         cfg = self.config
         manual = src.get("kind") == "manual"
         if manual:
@@ -178,15 +178,20 @@ class Imports:
         nodes = parsed["nodes"]
         cache = self.refresher.store.load_source_cache(src["id"]) if not value else None
         managed = not value and not manual and bool(policy or src.get("managed"))
-        match = subscriptions.compare(cfg, nodes, policy, cache, managed=managed, source=src)
+        match = subscriptions.compare(cfg, nodes, policy, cache, managed=managed, source=src,
+                                      pins=pins, skipped=len(parsed["skipped"]))
         parsed["rotated_names"] = match["rotated_names"]
+        parsed["review"] = {**match["review"], "auto": False}
         verified = match["verified"]
         chosen = match["chosen"]
         previous_count = match["previous"] if cache else None
         limit = float(cfg.get("ai", {}).get("max_auto_multiplier", 1))
         refs = [secrets.token_urlsafe(12) for _ in nodes]
-        part = dict(previous=policy if verified else None, src=src, parsed=parsed, refs=refs)
+        pinned = {i for i, n in enumerate(nodes) if pins and subscriptions.identity(cfg, n) in pins}
+        part = dict(previous=policy if verified else None, src=src, parsed=parsed, refs=refs,
+                    grant=match["grant"], suggested=match["suggested"], pinned=pinned)
         return part, {
+            "review": parsed["review"],
             "label": src["label"],
             "format": parsed["format"],
             "interval": src.get("refresh_hours"),
@@ -210,6 +215,8 @@ class Imports:
                     "multiplier_known": sources.advertised_multiplier(n.original_name) is not None,
                     "auto_eligible": n.multiplier <= limit,
                     "selected": i in chosen,
+                    "changes": match["changes"].get(i, []),
+                    "pinned": i in pinned,
                     "match": match["kinds"][i],
                 }
                 for i, n in enumerate(nodes)
@@ -269,17 +276,26 @@ class Imports:
                                           for_sources=(s for s, _, _ in inputs))
         for src, _, _ in inputs:
             fetch_routes.require(src, routes)
-        inputs = [(s, value, policy, fetch_routes.resolve(s, routes)) for s, value, policy in inputs]
+        pins = {s["fetch_node"] for s in original if fetch_routes.pinned(s)}
+        inputs = [(s, value, policy, fetch_routes.resolve(s, routes), pins) for s, value, policy in inputs]
         if len(inputs) == 1:
             part, view = self._read(*inputs[0])
             parts = [part]
+            if view["missing"] or view["review"]["pinned"]:
+                doc, digest = network._read_profile(self.config)
+                if digest and digest == state.get("profile_hash"):
+                    owned = {name for name, owner in state.get("usage_index", {}).get("owners", {}).items()
+                             if owner == sid}
+                    view["groups"] = [g["name"] for g in doc.get("proxy-groups", [])
+                                      if owned.intersection(g.get("proxies", []))]
         else:
             parts, view = self._batch(inputs)
         ticket = secrets.token_urlsafe(24)
         while len(self.sessions) >= 3:
             self.sessions.pop(next(iter(self.sessions)))
         self.sessions[ticket] = dict(
-            parts=parts, revision=revision, replace=replace, expires=time.monotonic() + 600,
+            parts=parts, revision=revision, replace=replace, key_id=subscriptions.key_id(self.config),
+            expires=time.monotonic() + 600,
         )
         self._schedule()
         return dict(view, ok=True, ticket=ticket)
@@ -318,11 +334,13 @@ class Imports:
             "interval": common["refresh_hours"],
         }
 
-    def commit(self, ticket, selected, future):
+    def commit(self, ticket, selected, future, remember=None, confirm_pins=False):
         self._expire()
         if (
             not isinstance(ticket, str)
             or type(future) is not bool
+            or type(confirm_pins) is not bool
+            or (remember is not None and type(remember) is not bool)
             or not isinstance(selected, list)
             or not selected
             or not all(isinstance(r, str) for r in selected)
@@ -331,23 +349,29 @@ class Imports:
             raise ImportIssue("请至少选择一个节点并核对选择")
         if ticket in self.receipts:
             receipt = self.receipts[ticket]
-            if (selected, future) != receipt["request"]:
+            if (selected, future, remember, confirm_pins) != receipt["request"]:
                 raise ImportIssue("该预览已提交，请重新预览")
             return receipt["result"]
         preview = self.sessions.get(ticket)
         if not preview:
             raise ImportIssue("预览已过期，请重新验证")
+        if preview["key_id"] != subscriptions.key_id(self.config):
+            raise ImportIssue("选择密钥已变化，请重新预览")
         wanted = set(selected)
         parts = preview["parts"]
         if wanted.difference(*(part["refs"] for part in parts)):
             raise ImportIssue("预览已变化，请重新验证")
+        if remember is not None and (len(parts) != 1 or not parts[0]["grant"]):
+            raise ImportIssue("当前预览不能授权自动沿用")
         entries = []
         selected_refs = {}
         for part in parts:
             indices = [i for i, ref in enumerate(part["refs"]) if ref in wanted]
             if indices:
+                if not confirm_pins and (part["parsed"]["review"]["pinned"] or part["pinned"].difference(indices)):
+                    raise ImportIssue("指定拉取节点将失效，请确认后再更新")
                 selected_refs[part["src"]["id"]] = [part["refs"][i] for i in indices]
-                entries.append(self._selection(part, set(indices), future))
+                entries.append(self._selection(part, set(indices), future, remember))
         try:
             self.refresher.publish_imports(entries, preview["revision"], ticket, replace=preview["replace"])
         except build.InvalidNode as exc:
@@ -361,15 +385,22 @@ class Imports:
             result.update(source=sources[0]["id"], label=sources[0]["label"])
         else:
             result.update(sources=[s["id"] for s in sources], label=f"{len(sources)} 个来源")
-        self.receipts[ticket] = dict(result=result, request=(selected, future), expires=preview["expires"])
+        self.receipts[ticket] = dict(result=result, request=(selected, future, remember, confirm_pins),
+                                     expires=preview["expires"])
         del self.sessions[ticket]
         return result
 
-    def _selection(self, part, indices, future):
+    def _selection(self, part, indices, future, remember):
         src, parsed = part["src"], part["parsed"]
         manual = src.get("kind") == "manual"
         policy = subscriptions.selection(self.config, parsed["nodes"], indices, future and not manual,
                                          source=src, previous=part["previous"])
+        if remember:
+            if not indices.intersection(part["suggested"]) or policy.get("feed") != part["grant"]["feed"]:
+                raise ImportIssue("请核对本次变更后再授权")
+            policy["template_grant"] = part["grant"]
+        elif remember is False and policy.get("template_grant") == part["grant"]:
+            policy.pop("template_grant")
         # The ticket refers to exact rows. Apply the policy only on subsequent refreshes.
         filtered = subscriptions.selected(self.config, parsed, indices, remote=not manual)
         if manual and "items" not in src:

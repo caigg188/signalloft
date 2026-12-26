@@ -1,4 +1,5 @@
 import contextlib
+import datetime as dt
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -16,6 +17,42 @@ class FakeStore:
 
 
 class GoogleAutoTest(unittest.TestCase):
+    def test_same_name_rechecks_only_new_connections_and_keeps_full_deadline(self):
+        cfg = {"server": {"sub_token": "demo"}}
+        nodes = [SimpleNamespace(name=name, region="日本", region_group="日本", protocol="anytls",
+                                 multiplier=1, source_id="demo",
+                                 proxy=dict(type="anytls", port=443, server=name + ".invalid", password="test"))
+                 for name in ("first", "second")]
+        store = FakeStore({"ip_instances": {"demo": "first"}, "profile_hash": "v1"})
+        groups = {"日本": nodes, "美国": [], "新加坡": []}
+        with mock.patch.object(google_auto, "candidate_nodes", return_value=groups), \
+                mock.patch.object(google_auto.monitor, "ephemeral_proxy", return_value=contextlib.nullcontext("fake")), \
+                mock.patch.object(google_auto.monitor, "run_checks_via", return_value={"ok": True}) as probe:
+            scan = google_auto.scan(cfg, store)
+            self.assertEqual(probe.call_count, 2)
+            full = scan["full_at"] = util.iso(util.now() - dt.timedelta(hours=5))
+            nodes[0].proxy["password"] = "replaced"
+            allowed, pending = google_auto.for_publication(cfg, store.state, nodes)
+            self.assertEqual(allowed["日本"], ["second"])
+            self.assertTrue(pending)
+            store.state["google_auto_pending"] = pending
+            self.assertTrue(google_auto.due(cfg, store))
+            payload = google_auto.scan(cfg, store)
+            self.assertEqual((probe.call_count, payload["full_at"]), (3, full))
+            self.assertFalse(google_auto.due(cfg, store))
+            self.assertEqual(google_auto.for_publication(cfg, store.state, nodes)[0]["日本"], ["first", "second"])
+            nodes[0].proxy["server"] = "rotated.invalid"
+            self.assertEqual(google_auto.for_publication(cfg, store.state, nodes)[0]["日本"], ["second"])
+            store.state["ip_instances"]["demo"] = "reimported"
+            self.assertFalse(google_auto.for_publication(cfg, store.state, nodes)[0]["日本"])
+            store.state["google_auto"] = {"eligible": {"日本": ["first", "second"]}, "checked_at": util.iso()}
+            # Upgrading in place must not itself cause a full scan or rebuild a live profile.
+            self.assertFalse(google_auto.due(cfg, store))
+            allowed, pending = google_auto.for_publication(cfg, store.state, nodes)
+            self.assertFalse(allowed["日本"])
+            store.state["google_auto_pending"] = pending
+            self.assertTrue(google_auto.due(cfg, store))
+
     def test_due_uses_interval_and_checked_at(self):
         store = FakeStore({"google_auto": {"checked_at": util.iso()}})
         self.assertFalse(google_auto.due({}, store))
@@ -47,6 +84,9 @@ class GoogleAutoTest(unittest.TestCase):
         us_ok = SimpleNamespace(name="us-ok", region="美国")
         us_bad = SimpleNamespace(name="us-bad", region="美国")
         sg_ok = SimpleNamespace(name="sg-ok", region="新加坡")
+        for node in (us_ok, us_bad, sg_ok):
+            node.source_id = "test"
+            node.proxy = {"type": "anytls", "server": node.name + ".invalid", "port": 443}
         candidates.return_value = {"美国": [us_ok, us_bad], "日本": [], "新加坡": [sg_ok]}
         proxy.return_value = contextlib.nullcontext("mock")
         check.side_effect = [
@@ -55,7 +95,7 @@ class GoogleAutoTest(unittest.TestCase):
             {"ok": True, "issues": []},
         ]
         store = FakeStore()
-        result = google_auto.scan({}, store)
+        result = google_auto.scan({"server": {"sub_token": "test"}}, store)
         self.assertEqual(result["eligible"]["美国"], ["us-ok"])
         self.assertEqual(result["eligible"]["日本"], [])
         self.assertEqual(result["eligible"]["新加坡"], ["sg-ok"])

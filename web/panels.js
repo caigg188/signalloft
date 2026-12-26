@@ -129,11 +129,13 @@ function subscriptions() {
     'rulesBox',
   );
   const profile = s.profile;
+  const runtime = profile.hash && vm.net?.profile_version?.startsWith(profile.hash) && vm.net.runtime === 'active'
+    ? '内核已加载' : '内核版本未确认';
   const hero = `<section class="subHero">
   <div>${world(true)}<h2>${h(profile.name)}</h2>
     <strong>${profile.nodes}</strong> 个节点<span class="sourceTotal">${vm.sources.length} 个来源</span></div>
   <div class="heroFact"><small>${I('clock')} 聚合生成时间</small><b>${when(profile.generated_at,'待生成')}</b></div>
-  <div class="heroFact"><small>${I('monitor')} Clash Verge</small><b>${profile.pending_clash_update ? '等待拉取' : profile.last_clash_fetch ? when(profile.last_clash_fetch) + ' 已拉取' : '尚未拉取'}</b></div>
+  <div class="heroFact"><small>${I('monitor')} Clash Verge · ${runtime}</small><b>${profile.pending_clash_update ? '等待拉取' : profile.last_clash_fetch ? when(profile.last_clash_fetch) + ' 已拉取' : '尚未拉取'}</b></div>
   <div class="heroActions">${profile.hash ? btn('复制订阅地址', 'copySub', 'copy', 'white') + btn('查看接入状态', 'connect', 'monitor', 'white') : btn('继续设置', 'wizard', 'monitor', 'white guide')}</div>
   </section>`;
   return (

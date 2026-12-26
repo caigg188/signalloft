@@ -1,4 +1,5 @@
 import { mark, modeLabel, when } from './source-controls.js';
+import { changeLabels, impact, lostPins, original, reviewTab, selectionReview } from './selection-review.js';
 import { importFields, profileRoute, selectRoute, wireMode } from './fetch-route.js';
 import { brandImage } from './brands.js';
 import { api, vm, h, flag, iconError, withoutFlag, brand, ic, icons, mapPath, toast } from './ui.js';
@@ -56,10 +57,18 @@ export async function copySubscription() {
 
 export function startFlow({ setup = false, source = null, check = false }, finish) {
   const host = document.createElement('div');
-  document.querySelector('#page').replaceChildren(host);
+  const page = document.querySelector('#page');
+  const backdrop = document.createElement('div');
+  if (source) {
+    backdrop.className = 'wrap';
+    backdrop.inert = true;
+    backdrop.hidden = true;
+    backdrop.append(...page.childNodes);
+  }
+  page.replaceChildren(backdrop, host);
   const shadow = host.attachShadow({ mode: 'open' });
   shadow.addEventListener('error', iconError, true);
-  shadow.innerHTML = '<link rel="stylesheet" href="/static/flow.css"><div id="flow"></div>';
+  shadow.innerHTML = '<link rel="stylesheet" href="/static/flow.css"><link rel="stylesheet" href="/static/selection-review.css"><div id="flow"></div>';
   const $ = (s) => shadow.querySelector(s),
     $$ = (s) => [...shadow.querySelectorAll(s)];
   const app = $('#flow');
@@ -340,8 +349,11 @@ export function startFlow({ setup = false, source = null, check = false }, finis
   let busyKey = '';
   let cached, showCache = false, tab = 'all', confirming = false;
   const review = n => ['changed','ambiguous','unknown'].includes(n.match);
-  const initialSelection = () => new Set(sourceNodes.filter(n => n.selected).map(n => n.id));
-  const subset = n => tab === 'all' || (tab === 'picked' && selected.has(n.id)) ||
+  let details = false, remember = false, reviewPage = 0, activeId = null;
+  let confirmed = false;
+  const reviewing = () => editing && !!preview?.review?.suggested;
+  const initialSelection = () => new Set(sourceNodes.filter(n => reviewing() ? original(n) : n.selected).map(n => n.id));
+  const subset = n => reviewing() ? tab === reviewTab(n) : tab === 'all' || (tab === 'picked' && selected.has(n.id)) ||
     (tab === 'review' && review(n)) || (tab === 'new' && n.match === 'new');
 
   function editorRows() {
@@ -373,11 +385,11 @@ export function startFlow({ setup = false, source = null, check = false }, finis
       <label class="ndHead">${checkbox(rows.map(n => n.id),'all','全选当前结果')}<span>全选当前结果 · ${rows.length}</span><span>协议</span><span>倍率</span><span>选择记录</span></label>
       <div class="listbody nrows">${rows.map(n => {
         const checked = selected.has(n.id);
-        const tag = n.match === 'changed' ? '参数变化' : n.match === 'ambiguous' ? '无法唯一匹配' : '待核对';
+        const tag = changeLabels(n) || (n.match === 'changed' ? '参数变化' : n.match === 'ambiguous' ? '无法唯一匹配' : '待核对');
         const detail = review(n) ? `<em class="warnTag">${checked ? '已确认' : tag}</em>` : n.match === 'new' ? '<em>新增</em>' : '';
         const name = n.country ? withoutFlag(n.name) || n.region : n.name;
         return `<label class="ndRow ${checked ? 'tick' : ''}">
-          ${checkbox([n.id],n.id,n.name)}<span class="ndName">${flag(n.country)}<b>${h(name)}</b>${detail}</span>
+          ${checkbox([n.id],n.id,n.name)}<span class="ndName" title="${h(tag)}">${flag(n.country)}<b>${h(name)}</b>${detail}</span>
           <span class="ndProto">${h(n.protocol)}</span><span class="ndRate">${h(n.rate)}</span>
           <span class="ndState">${recorded[n.match] || (checked ? '已确认' : '待确认')}</span></label>`;
       }).join('') || `<div class="empty">没有符合条件的节点　${textBtn('清除筛选','resetFilters')}</div>`}</div>
@@ -391,6 +403,11 @@ export function startFlow({ setup = false, source = null, check = false }, finis
       ${cached.nodes.map(n => `<div>${ic('good',16)}${h(n.name)}<small>${h(n.protocol)}</small></div>`).join('')}</div>`;
   }
   function editPane(notice) {
+    if (reviewing()) {
+      return selectionReview({source, index:vm.sources.findIndex(s => s.id === source.id), view:preview,
+        nodes:sourceNodes, selected, notice, details, remember, confirmed, future:selPolicy, tab, rows:visible(),
+        query, filter, regions, page:reviewPage, activeId, checkbox});
+    }
     const manual = source.kind === 'manual';
     const title = `<div class="spread editorTitle"><div class="lead">${mark(source.color,vm.sources.findIndex(s => s.id === source.id))}
       <div><h2>调整节点 <span>· ${h(source.label)}</span></h2><small>${manual ? '手动节点' : modeLabel(source.mode) + '拉取'}　·　${preview ? sourceNodes.length + ' 个可选' : source.nodes + ' 个已选'}</small></div></div>
@@ -414,7 +431,7 @@ export function startFlow({ setup = false, source = null, check = false }, finis
       : `<div class="ndFoot"><div class="selCount">已选 <b>${selected.size}</b> / ${sourceNodes.length}</div>
         ${manual ? '' : `<label class="future"><input id="future" type="checkbox" ${selPolicy ? 'checked' : ''}>自动纳入新增节点</label>`}
         <div class="trailing">${textBtn('恢复初始选择','restore')}${btn('保存选择','saveChoice','primary','',selected.size ? '' : 'disabled')}</div></div>`;
-    return title + recovery + notice + (showCache ? oldSelection() :
+    return title + recovery + impact(preview, sourceNodes, selected, confirmed) + notice + (showCache ? oldSelection() :
       (preview.skipped.length ? metrics() : '') + (skip ? list() : editorRows()) + foot);
   }
 
@@ -427,20 +444,32 @@ export function startFlow({ setup = false, source = null, check = false }, finis
     const listScroll = $('.listbody')?.scrollTop || 0,
       profileScroll = $('.from')?.scrollTop || 0,
       tabsScroll = $('.sourceTabs')?.scrollLeft || 0,
+      reviewScroll = $('.reviewTabs')?.scrollLeft || 0,
+      dialogScroll = $('.reviewSheet')?.scrollTop || 0,
       scroll = $('.results')?.scrollTop || 0;
     const msg = busy || error || client.job?.error;
     const problem = !busy && invalid ? [preview.labels?.[invalid.source], invalid.name].filter(Boolean).join(' · ') : '';
     const notice = msg
       ? `<div class="message ${busy ? 'progress' : ''}" role="${busy ? 'status' : 'alert'}">${ic(busy ? 'clock' : 'error', 16)}
-          <span>${problem ? `<b>${h(problem)}</b>` : ''}${h(msg)}</span>${problem ? textBtn('取消勾选此节点', 'exclude') : ''}</div>`
+          <span>${problem ? `<b>${h(problem)}</b>` : ''}${h(msg)}</span>${problem ? textBtn('取消勾选此节点', 'exclude') :
+            editing && error && preview ? textBtn('重新预览', 'validate') : ''}</div>`
       : '';
     const panel = editing ? editPane(notice) : [onboarding, inputPane, reviewPane, resultPane][idx]();
     const content = panel.replace('<div class="foot', (match) => notice + match);
-    app.innerHTML = editing
+    backdrop.hidden = !reviewing() || details;
+    document.body.classList.toggle('reviewOpen', !backdrop.hidden);
+    app.innerHTML = reviewing() ? panel : editing
       ? `<div class="wrap workspace editWrap"><div class="breadcrumb">${textBtn('订阅与规则','home','prev')}</div><section class="editor">${panel}</section></div>`
       : setup
       ? `${header()}<div class="first">${progress()}<section class="sheet ${idx === 2 ? 'pick' : idx === 0 ? 'welcome' : ''}">${content}</section></div>`
       : `<div class="wrap workspace"><div class="breadcrumb">${textBtn('订阅与规则', 'home', 'prev')} ${ic('next', 14)} ${idx === 3 ? '接入状态' : '添加来源'}</div><section class="split ${idx === 2 ? 'pick' : ''}">${rail()}<div class="content">${content}</div></section></div>`;
+    const dialog = $('dialog.dim');
+    if (dialog) {
+      dialog.addEventListener('cancel', event => { event.preventDefault(); perform('home'); });
+      dialog.showModal();
+      $('.reviewSheet').scrollTop = dialogScroll;
+    }
+    if ($('.reviewTabs')) $('.reviewTabs').scrollLeft = reviewScroll;
     $$('[data-some]').forEach((x) => (x.indeterminate = true));
     if (busy) $$('input,button,textarea,select').forEach(x => {
       if (!editing || busyKey !== 'validate' || x.dataset.do !== 'home') x.disabled = true;
@@ -460,16 +489,19 @@ export function startFlow({ setup = false, source = null, check = false }, finis
       $('[data-source="' + focus.dataset.source + '"]')?.focus({ preventScroll: true });
     else if (focus?.dataset.check)
       $('[data-check="' + focus.dataset.check + '"]')?.focus({ preventScroll: true });
+    else if (focus?.id === 'remember' || focus?.id === 'future')
+      $('#' + focus.id)?.focus({ preventScroll: true });
   }
   function discard() {
-    if (preview) api('imports/discard', { ticket: preview.ticket }).catch(() => {});
+    const ticket = preview?.ticket;
     preview = null;
+    if (ticket) return api('imports/discard', { ticket }).catch(() => {});
   }
   function stop() {
     closed = true;
     clearTimeout(timer);
     discard();
-    document.body.classList.remove('onboarding', 'managing');
+    document.body.classList.remove('onboarding', 'managing', 'reviewOpen');
   }
   function schedule() {
     clearTimeout(timer);
@@ -499,7 +531,9 @@ export function startFlow({ setup = false, source = null, check = false }, finis
     }
   }
   function filters() {
-    tab = 'all';
+    tab = reviewing() ? 'original' : 'all';
+    reviewPage = 0;
+    activeId = null;
     confirming = false;
     sourceFilter = -1;
     query = '';
@@ -507,6 +541,10 @@ export function startFlow({ setup = false, source = null, check = false }, finis
     skip = false;
   }
   async function validate() {
+    // The two endpoints share a non-blocking import lock.
+    if (preview) await discard();
+    if (closed) return;
+    details = showCache = confirmed = false;
     const request = {mode: mode === 'text' && !manualInput() ? wireMode(via) : 'direct,proxy'};
     if (mode === 'verge' && canBatch && uids.size > 1) {
       request.uids = picked().map((p) => p.uid);
@@ -538,10 +576,19 @@ export function startFlow({ setup = false, source = null, check = false }, finis
     regions = Array.from(new Map(sourceNodes.map((n) => [n.region, n.country])), ([name, code]) => [code, name]);
     selected = initialSelection();
     selPolicy = preview.future;
+    remember = !!preview.review?.approved;
     filters();
     idx = 2;
   }
   async function action(key) {
+    if (key === 'details' || key === 'showNew' || key === 'overview') {
+      details = key !== 'overview';
+      if (key === 'showNew') {
+        filters();
+        tab = 'new';
+      }
+      window.scrollTo(0,0);
+    }
     if (key === 'cache') showCache = !showCache;
     if (key === 'review') {
       filters();
@@ -549,7 +596,9 @@ export function startFlow({ setup = false, source = null, check = false }, finis
       showCache = false;
     }
     if (key === 'restore') {
+      confirmed = false;
       selected = initialSelection();
+      remember = !!preview.review?.approved;
       selPolicy = preview.future;
       filters();
     }
@@ -614,6 +663,8 @@ export function startFlow({ setup = false, source = null, check = false }, finis
     if (key === 'validate') await validate();
     if (key === 'exclude' && invalid) {
       selected.delete(invalid.id);
+      confirmed = false;
+      if (!sourceNodes.some(n => n.match === 'suggested' && selected.has(n.id))) remember = false;
       selPolicy = false;
     }
     if (key === 'skip') skip = !skip;
@@ -622,7 +673,9 @@ export function startFlow({ setup = false, source = null, check = false }, finis
     if (key === 'commit') {
       const reply = await api(
         'imports/commit',
-        { ticket: preview.ticket, selected: [...selected].map((i) => sourceNodes[i].ref), future: selPolicy },
+        { ticket: preview.ticket, selected: [...selected].map((i) => sourceNodes[i].ref), future: selPolicy,
+          ...(confirmed ? {confirm_pins:true} : {}),
+          ...(reviewing() && preview.review.can_remember ? {remember} : {}) },
         120000,
       );
       field = '';
@@ -652,8 +705,14 @@ export function startFlow({ setup = false, source = null, check = false }, finis
       return;
     }
     if (busy) return;
+    if (editing && ['saveChoice','commit'].includes(key) && !confirmed && lostPins(preview, sourceNodes, selected)) {
+      $('#confirmPins').focus({preventScroll:true});
+      $('#confirmPins').scrollIntoView({block:'center'});
+      return;
+    }
     if (key === 'saveChoice') {
-      if (preview.reselect || preview.missing || selected.size < (preview.previous_count ?? source.nodes)) {
+      if (preview.reselect || preview.missing || selected.size < (preview.previous_count ?? source.nodes)
+          || sourceNodes.some(n => n.pinned && !selected.has(n.id))) {
         confirming = true;
         draw();
         $('.ask').scrollIntoView({block:'nearest'});
@@ -722,6 +781,7 @@ export function startFlow({ setup = false, source = null, check = false }, finis
     }
     if (x.matches('input[type=search]')) {
       query = x.value;
+      reviewPage = 0;
       draw();
     }
   });
@@ -729,6 +789,7 @@ export function startFlow({ setup = false, source = null, check = false }, finis
     const x = e.target;
     if (x.id === 'region') {
       filter = x.value;
+      reviewPage = 0;
       draw();
     }
     if (x.id === 'proto') {
@@ -743,11 +804,14 @@ export function startFlow({ setup = false, source = null, check = false }, finis
       draw();
     }
     confirming = false;
+    if (x.id === 'remember') remember = x.checked;
+    if (x.id === 'confirmPins') confirmed = x.checked;
     if (x.id === 'future') {
       selPolicy = x.checked;
       draw();
     }
     if (x.dataset.check) {
+      confirmed = false;
       const key = x.dataset.check;
       const ids = visible()
         .filter(
@@ -758,6 +822,7 @@ export function startFlow({ setup = false, source = null, check = false }, finis
         )
         .map((n) => n.id);
       ids.forEach((id) => (x.checked ? selected.add(id) : selected.delete(id)));
+      if (reviewing() && !sourceNodes.some(n => n.match === 'suggested' && selected.has(n.id))) remember = false;
       if (!x.checked && !editing) selPolicy = false;
       if (invalid && !selected.has(invalid.id)) {
         invalid = null;
@@ -769,6 +834,15 @@ export function startFlow({ setup = false, source = null, check = false }, finis
   app.addEventListener('click', (e) => {
     const el = e.target.closest('button');
     if (!el || el.disabled) return;
+    if (el.dataset.inspect || el.dataset.page) {
+      if (el.dataset.inspect) activeId = Number(el.dataset.inspect);
+      else reviewPage = Number(el.dataset.page);
+      draw();
+      if (el.dataset.inspect && matchMedia('(max-width:1000px)').matches)
+        $('.aside')?.scrollIntoView({block:'start'});
+      else if (el.dataset.page) $('.reviewTabs')?.scrollIntoView({block:'nearest'});
+      return;
+    }
     if (el.dataset.editRoute) {
       editRoute(el).catch(e => { error = e.message; draw(); });
       return;
@@ -779,9 +853,11 @@ export function startFlow({ setup = false, source = null, check = false }, finis
       return;
     }
     if (el.dataset.tab) {
+      if (reviewing()) filters();
       tab = el.dataset.tab;
       if ($('.listbody')) $('.listbody').scrollTop = 0;
       draw();
+      $('.reviewTabs .sel')?.scrollIntoView({block:'nearest',inline:'nearest'});
       return;
     }
     if (el.dataset.source) {

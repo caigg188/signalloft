@@ -212,7 +212,7 @@ class ApiTest(unittest.TestCase):
         auth = {"X-SignalLoft-Token": self.cfg["server"]["ui_token"]}
         headers = {**auth, "Origin": f"http://127.0.0.1:{self.port}", "Content-Type": "application/json"}
         body = json.dumps({"source": "demo-b"}).encode()
-        for action in ("cached", "impact", "remove", "mode", "reset", "routes"):
+        for action in ("cached", "impact", "remove", "mode", "matching", "reset", "routes"):
             path = "/api/sources/" + action
             self.assertEqual(self.post(path, auth, body)[0], 403)
             self.assertEqual(self.post(path, {**headers, "Origin": "https://foreign.invalid"}, body)[0], 403)

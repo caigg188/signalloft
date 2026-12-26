@@ -466,6 +466,230 @@ class PublicationTest(unittest.TestCase):
     def feed(rows):
         return yaml.safe_dump({"proxies": list(rows)}), {}
 
+    @classmethod
+    def template_node(cls, i, version, modern=False, **changes):
+        fields = {"client-fingerprint": "chrome"} if modern else {"udp-over-tcp": True}
+        return cls.rotating_node(i, version, **{"udp": True, **fields, **changes})
+
+    @patch("signalloft.subscriptions.download")
+    def test_upgrade_keeps_partial_selection_when_excluded_row_reuses_old_connection(self, download):
+        make = self.template_node
+        download.return_value = self.feed(make(i, 1) for i in range(49))
+        sid = self.commit(self.preview(LINK), range(29), True)["source"]
+        # Simulate the previous release, before feed bindings were written.
+        self.store.update(lambda state: state["selections"][sid].pop("feed"))
+        cache = self.store.load_source_cache(sid)
+        cache.pop("feed")
+        self.store.save_source_cache(sid, cache)
+        prior = self.store.state["selections"][sid]
+        download.return_value = self.feed(make(i, 2) for i in reversed(range(49)))
+        self.refresh.refresh(only=sid)
+        policy = self.store.state["selections"][sid]
+        self.assertEqual({k: v for k, v in policy.items() if k != "feed"}, prior)
+        self.assertEqual(self.store.load_source_cache(sid)["feed"], policy["feed"])
+        # An excluded name now has the address and credentials from a previous generation.
+        rows = [make(i, 3) for i in range(49)]
+        rows[-1] = dict(make(0, 1), name=rows[-1]["name"])
+        download.return_value = self.feed(rows)
+        view = self.imports.preview({"source": sid})
+        self.assertEqual(view["nodes"][-1]["match"], "excluded")
+        self.refresh.refresh(only=sid)
+        current = self.store.load_source_cache(sid)
+        self.assertEqual({n["original_name"] for n in current["nodes"]}, {make(i, 1)["name"] for i in range(29)})
+        self.assertTrue(self.store.state["sources"][sid]["ok"])
+        self.assertEqual(len(current["nodes"]), 29)
+        self.assertEqual(len(self.store.state["selections"][sid]["excluded_names"]), 20)
+
+    @patch("signalloft.subscriptions.download")
+    def test_template_review_preserves_29_and_recovers_only_after_publication(self, download):
+        def feed(version, size):
+            return self.feed(self.template_node(i, version, version > 1, **{"skip-cert-verify": i >= size})
+                             for i in reversed(range(65)))
+
+        download.return_value = feed(1, 35)
+        sid = self.commit(self.preview(LINK), range(3, 35), True)["source"]
+        cache = self.store.load_source_cache(sid)
+        before = self.profile.read_bytes()
+        download.return_value = feed(2, 49)
+        with patch("signalloft.tg_channel.alert", return_value=True) as alert:
+            self.refresh.refresh(only=sid)
+            self.assertEqual(self.store.load_source_cache(sid), cache)
+            self.assertEqual(self.profile.read_bytes(), before)
+            row = self.store.state["sources"][sid]
+            self.assertTrue(row["needs_review"] and row["stale"])
+            self.assertEqual(row["candidate"]["raw_count"], 65)
+            self.assertEqual(row["incident"]["code"], "template")
+            self.assertEqual((util.parse_iso(row["next_refresh_at"]) -
+                              util.parse_iso(row["last_attempt_at"])).total_seconds(), 6 * 3600)
+            self.assertFalse(self.refresh.due())
+            self.assertEqual(alert.call_count, 1)
+            self.assertFalse(alert.call_args.args[3])
+            view = self.imports.preview({"source": sid})
+            review = view["review"]
+            self.assertEqual([review[k] for k in ("previous", "available_before", "available", "suggested",
+                                                  "new", "excluded", "skipped", "missing")],
+                             [32, 35, 49, 32, 14, 3, 16, 0])
+            self.assertEqual(review["fields"], ["client-fingerprint", "server", "udp-over-tcp"])
+            self.assertTrue(view["groups"])
+            self.assertFalse(any(n["selected"] for n in view["nodes"]))
+            for secret in ("edge.pool.invalid", "service.invalid", LINK, "template_grant"):
+                self.assertNotIn(secret, str([view, row, alert.call_args.args[4]]))
+            keep = [n["ref"] for n in view["nodes"] if n["match"] == "suggested"][3:]
+            self.assertEqual(len(keep), 29)
+            with patch("signalloft.build.validate_profile_text", return_value=(False, "timeout")):
+                with self.assertRaises(ValueError):
+                    self.imports.commit(view["ticket"], keep, True)
+            self.assertEqual(alert.call_count, 1)
+            self.assertTrue(self.store.state["alerts"][sid]["alerted"])
+            result = self.imports.commit(view["ticket"], keep, True)
+            self.assertEqual(self.imports.commit(view["ticket"], keep, True), result)
+            self.assertEqual(alert.call_count, 2)
+            self.assertTrue(alert.call_args.args[3])
+        state = self.store.state
+        self.assertFalse(state["alerts"][sid]["alerted"])
+        self.assertEqual(state["sources"][sid]["incident"]["via"], "manual")
+        self.assertEqual(len(state["selections"][sid]["excluded_names"]), 20)
+        self.assertNotIn("template_grant", state["selections"][sid])
+        download.return_value = feed(3, 49)
+        self.refresh.refresh(only=sid)
+        fresh = self.store.load_source_cache(sid)
+        self.assertEqual(len(fresh["nodes"]), 29)
+        self.assertEqual({n["proxy"]["server"] for n in fresh["nodes"]},
+                         {self.template_node(i, 3)["server"] for i in range(29)})
+        self.assertNotIn("udp-over-tcp", fresh["nodes"][0]["proxy"])
+
+    @patch("signalloft.subscriptions.download")
+    def test_scoped_grant_never_accepts_new_rows_pins_or_a_different_transition(self, download):
+        def feed(v, modern=False, count=4, **changes):
+            download.return_value = self.feed(self.template_node(i, v, modern, **changes) for i in range(count))
+
+        feed(1)
+        sid = self.commit(self.preview(LINK), range(4), True)["source"]
+        feed(2, True)
+        view = self.imports.preview({"source": sid})
+        refs = [n["ref"] for n in view["nodes"]]
+        self.imports.commit(view["ticket"], refs, True, remember=True)
+        with self.assertRaises(ValueError):
+            self.imports.commit(view["ticket"], refs, True, remember=False)
+        feed(3)
+        self.refresh.refresh(only=sid)
+        self.assertTrue(self.store.state["sources"][sid]["stale"])
+        self.commit(self.imports.preview({"source": sid}), range(4), True)
+        before = self.store.load_source_cache(sid)
+        for count, changes in ((5, {}), (4, {"udp-over-tcp": True}), (4, {"ip-version": "ipv4"})):
+            feed(4, True, count, **changes)
+            self.refresh.refresh(only=sid)
+            self.assertEqual(self.store.load_source_cache(sid), before)
+        feed(4, True)
+        old_route = next(iter(self.routes()))
+        self.save_route(sid, dict(ref=old_route, fallback=False))
+        self.refresh.refresh(only=sid)
+        self.assertEqual(self.store.state["sources"][sid]["incident"]["code"], "pinned")
+        self.assertEqual(self.store.load_source_cache(sid), before)
+        view = self.imports.preview({"source": sid})
+        self.assertEqual(view["review"]["pinned"], 1)
+        with self.assertRaisesRegex(ValueError, "指定拉取节点"):
+            self.commit(view, range(4))
+        self.save_route(sid, "direct")
+        self.refresh.refresh(only=sid)
+        info = self.store.state["sources"][sid]
+        self.assertTrue(info["ok"] and info["review"]["auto"])
+        self.assertNotIn(old_route, self.routes())
+        preview = self.imports.preview({"source": sid})
+        self.refresh.save_matching(sid, self.revision(sid), "strict")
+        with self.assertRaisesRegex(ValueError, "重新预览"):
+            self.commit(preview)
+        self.assertNotIn("template_grant", self.store.state["selections"][sid])
+        feed(5)
+        self.commit(self.imports.preview({"source": sid}), range(4), True)
+        feed(6, True)
+        view = self.imports.preview({"source": sid})
+        self.assertFalse(view["review"]["suggested"])
+        with self.assertRaises(ValueError):
+            self.imports.commit(view["ticket"], [view["nodes"][0]["ref"]], True, remember=True)
+
+    @patch("signalloft.subscriptions.download")
+    def test_fixed_host_template_tiny_pool_cannot_be_remembered_or_replayed(self, download):
+        def feed(modern, swap=False):
+            return self.feed(self.template_node(i, 1, modern, server=f"jp{1-i if swap else i}.edge.pool.invalid")
+                             for i in range(2))
+
+        download.return_value = feed(False)
+        sid = self.commit(self.preview(LINK), range(2))["source"]
+        download.return_value = feed(True, swap=True)
+        self.assertFalse(self.imports.preview({"source": sid})["review"]["suggested"])
+        download.return_value = feed(True)
+        view = self.imports.preview({"source": sid})
+        self.assertEqual(view["review"]["suggested"], 2)
+        self.assertEqual(view["review"]["fields"], ["client-fingerprint", "udp-over-tcp"])
+        self.assertFalse(view["review"]["can_remember"])
+        with self.assertRaisesRegex(ValueError, "不能授权"):
+            self.imports.commit(view["ticket"], [view["nodes"][0]["ref"]], False, remember=True)
+        self.cfg["server"]["sub_token"] = "different"
+        with self.assertRaisesRegex(ValueError, "密钥"):
+            self.commit(view)
+
+    @patch("signalloft.subscriptions.download")
+    def test_template_and_exact_rows_share_one_decision_without_crossing_source_boundaries(self, download):
+        make = self.template_node
+        old = self.feed(make(i, 1) for i in range(4))
+        updated = self.feed([make(3, 1)] + [make(i, 2, True) for i in range(3)])
+        download.return_value = old
+        sid = self.commit(self.preview(LINK), range(4), True)["source"]
+        other = self.commit(self.preview("https://other.invalid/feed", "另一来源"), range(4), True)["source"]
+        download.return_value = updated
+        view = self.imports.preview({"source": sid})
+        self.assertEqual((view["review"]["suggested"], view["review"]["matched"]), (3, 1))
+        self.assertTrue(view["review"]["can_remember"])
+        self.imports.commit(view["ticket"], [n["ref"] for n in view["nodes"]], True, remember=True)
+        download.return_value = old
+        self.commit(self.imports.preview({"source": sid}), range(4), True)
+        download.return_value = updated
+        original = self.store.load_source_cache(other)
+        self.assertTrue(self.refresh.refresh(force=True)["ok"])
+        state = self.store.state
+        self.assertEqual(self.store.load_source_cache(other), original)
+        self.assertTrue(state["sources"][other]["needs_review"])
+        self.assertTrue(state["sources"][sid]["review"]["auto"])
+        self.assertEqual(state["profile"]["sources"], {sid: 4, other: 4})
+        self.assertNotIn("template_grant", state["selections"][other])
+
+    @patch("signalloft.subscriptions.download")
+    def test_template_unsafe_and_insufficient_evidence_never_grant(self, download):
+        make = self.template_node
+        download.return_value = self.feed(make(i, 1) for i in range(6))
+        sid = self.commit(self.preview(LINK), range(3), True)["source"]
+        download.return_value = self.feed(make(i, 2, True) for i in range(3))
+        view = self.imports.preview({"source": sid})
+        self.assertFalse(view["review"]["can_remember"])
+        download.return_value = self.feed(make(i, 1) for i in range(6))
+        self.commit(self.imports.preview({"source": sid}), range(4), True)
+        before = self.store.load_source_cache(sid)
+        cases = [{"port": 8080}, {"sni": "different.invalid"}, {"password": "changed"},
+                 {"client-fingerprint": "firefox"}, {"ip-version": "ipv4"}, {"udp": False},
+                 {"server": make(2, 1)["server"]}, {"server": make(5, 1)["server"]},
+                 {"name": "日本 2"}, {"name": "日本 4"}, {"skip-cert-verify": True},
+                 {"server": "198.51.100.1"}, {"alpn": ["h2"]}]
+        for changes in cases:
+            with self.subTest(fields=list(changes)):
+                download.return_value = self.feed([make(0, 2, True, **changes)] +
+                                                  [make(i, 2, True) for i in range(1, 6)])
+                view = self.imports.preview({"source": sid})
+                self.assertFalse(view["review"]["suggested"])
+                self.refresh.refresh(only=sid)
+                self.assertEqual(self.store.load_source_cache(sid), before)
+        download.return_value = self.feed(make(i, 2, True) for i in range(6))
+        view = self.imports.preview({"source": sid})
+        self.assertTrue(view["review"]["can_remember"])
+        self.imports.sessions[view["ticket"]]["expires"] = 0
+        with self.assertRaisesRegex(ValueError, "预览已过期"):
+            self.commit(view)
+        path = publication.source_path(self.cfg, sid)
+        path.write_text(yaml.safe_dump(dict(yaml.safe_load(path.read_text()), url="https://other.invalid/new")))
+        view = self.imports.preview({"source": sid})
+        self.assertTrue(view["reselect"])
+        self.assertFalse(view["review"]["suggested"])
+
     @patch("signalloft.subscriptions.download")
     def test_server_rotation_keeps_exact_selection_and_publishes_fresh_addresses(self, download):
         def feed(version):

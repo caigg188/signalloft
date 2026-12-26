@@ -51,7 +51,7 @@ const subscriptionUI = { render, refresh, openFlow };
 function openFlow(options = {}) {
   if (flow) return;
   offered = true;
-  const label = options.setup ? '首次设置' : options.check ? '接入状态' : '添加订阅';
+  const label = options.source ? '核对订阅节点' : options.setup ? '首次设置' : options.check ? '接入状态' : '添加订阅';
   document.title = label + ' · SignalLoft';
   flow = startFlow(options, async (another = false, telegram = false, route = null) => {
     flow = null;

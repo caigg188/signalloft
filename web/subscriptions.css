@@ -86,7 +86,8 @@ body.onboarding main.wrap,body.managing main.wrap{width:100%;max-width:none;padd
 .sourceLedger .summaryline{margin:0 20px 12px}
 .sourceLedger .more{position:relative}
 .sourceLedger .popover{position:absolute;right:0;top:35px;z-index:8;background:white;border:1px solid var(--line);border-radius:11px;padding:6px;box-shadow:0 12px 36px #23375e24}
-.sourceLedger .popover button{padding:0 14px}
+.sourceLedger .popover button{padding:0 14px;width:100%;justify-content:flex-start;white-space:nowrap}
+body.reviewOpen{overflow:hidden}
 .sourceLedger .popover .red:hover{background:#fff3f3;color:var(--red)}
 .delUi .delHead{margin-bottom:14px}
 .delUi .delIcon{background:#feeef0;color:var(--red);width:44px;height:44px;display:grid;place-items:center;border-radius:14px}

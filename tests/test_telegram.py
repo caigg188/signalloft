@@ -577,6 +577,59 @@ class TelegramTest(unittest.TestCase):
         self.assertFalse(self.svc.channel()[1])
         self.assertEqual(path.read_text(), content)
 
+    def test_refresh_delivery_retries_persist_without_replaying_other_recipients(self):
+        path = self.root / "legacy"
+        self.cfg["tg"] = dict(enabled=True, env_file=str(path))
+        path.write_text(f"TELEGRAM_BOT_TOKEN={self.token}\nTELEGRAM_CHAT_IDS={self.chat},13572468\n")
+        initial = util.now()
+        since = int(initial.timestamp())
+        self.store.update(lambda s: s["sources"].update(source={
+            "ok": False, "consecutive_failures": 1, "needs_review": True,
+            "notify_since": since, "notify_at": since,
+        }))
+        manager = RefreshManager(self.cfg, self.store)
+        with patch.object(telegram, "send_private", side_effect=[
+                ("sent", 0), ("retry", 60), ("sent", 0), ("retry", 60), ("unknown", 0), ("sent", 0),
+                ("sent", 0), ("sent", 0)]) as send, patch.object(util, "now", return_value=initial) as clock:
+            manager.retry_notifications()
+            manager.retry_notifications()
+            self.assertEqual(send.call_count, 2)
+            self.assertEqual(self.store.state["sources"]["source"]["notify_at"], since + 60)
+            restarted = StateStore(self.cfg)
+            manager = RefreshManager(self.cfg, restarted)
+            clock.return_value = initial + dt.timedelta(seconds=61)
+            manager.retry_notifications()
+            self.assertEqual(send.call_count, 3)
+            self.assertNotIn("notify_at", restarted.state["sources"]["source"])
+            restarted.update(lambda s: s["sources"]["source"].update(ok=True, notify_at=since + 61))
+            manager.retry_notifications()
+            self.assertEqual(send.call_count, 5)
+            clock.return_value = initial + dt.timedelta(seconds=125)
+            manager.retry_notifications()
+            manager.retry_notifications()
+            self.assertEqual(send.call_count, 6)
+            self.assertFalse(restarted.state["alerts"]["source"]["alerted"])
+            restarted.update(lambda s: s["sources"]["source"].update(ok=False, notify_at=since + 125))
+            manager.retry_notifications()
+            self.assertEqual(send.call_count, 8)
+
+    def test_old_success_is_read_only_until_new_incident(self):
+        path = self.root / "legacy"
+        self.cfg["tg"] = dict(enabled=True, env_file=str(path))
+        path.write_text(f"TELEGRAM_BOT_TOKEN={self.token}\nTELEGRAM_CHAT_IDS={self.chat}\n")
+        manager = RefreshManager(self.cfg, self.store)
+        self.store.update(lambda s: s["sources"].update(source={"ok": False, "consecutive_failures": 2}))
+        manager._source_alert(self.store.state, self.source, False)
+        self.store.update(lambda s: s["sources"]["source"].update(ok=True))
+        manager.retry_notifications()
+        self.assertEqual(len(self.sent), 1)
+        with patch.object(util, "now", return_value=util.now() + dt.timedelta(hours=1)):
+            since = int(util.now().timestamp())
+            self.store.update(lambda s: s["sources"]["source"].update(ok=False, notify_at=since, notify_since=since))
+            manager.retry_notifications()
+        self.assertEqual(len(self.sent), 2)
+        self.assertNotIn("恢复", self.sent[-1]["text"])
+
     def test_incidents_and_recoveries_are_private_and_per_recipient(self):
         path = self.root / "legacy"
         self.cfg["tg"] = dict(enabled=True, env_file=str(path))

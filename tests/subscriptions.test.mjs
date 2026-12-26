@@ -4,6 +4,7 @@ import { vm } from '../web/ui.js';
 import { sourceList } from '../web/subscription-ui.js';
 import { menuContent, filterNodes, importFields, profileRoute, wireMode, resultContent } from '../web/fetch-route.js';
 import { modeLabel, when } from '../web/source-controls.js';
+import { selectionReview, reviewTab, lostPins } from '../web/selection-review.js';
 function render(overrides, progress) {
   vm.status = { now: new Date().toISOString(), refresh_job: progress };
   vm.sources = [{
@@ -42,6 +43,42 @@ test('show progress only for a running row and hide remote controls on manual so
 });
 
 const own = {name: '<香港>', label: '来源一', source: 'sample-x', country: 'HK', ref: 'a'.repeat(64)};
+
+test('review uses the server classification and keeps new, excluded and filtered rows separate', () => {
+  const changes = ['client-fingerprint','server','udp-over-tcp'];
+  const nodes = ['suggested','new','excluded'].map((match,id) =>
+    ({id, name:'<日本>', country:'JP', region:'日本', protocol:'anytls', match, changes:id ? [] : changes}));
+  const view = {
+    skipped:[{row:4, reason:'<证书校验>'}], groups:['<策略组>'],
+    review:{suggested:1, fields:changes, previous:1, available_before:2, available:3, new:1, excluded:1},
+  };
+  const input = {source:{label:'<示例>', color:'#555555'}, index:0, view, nodes, selected:new Set([0]),
+    notice:'', tab:'original', rows:[nodes[0]], query:'', filter:'全部', regions:[], page:0, checkbox:() => ''};
+  const quick = selectionReview(input);
+  assert.match(quick, /逐项核对/);
+  assert.match(quick, /沿用原选的 1 个/);
+  assert.match(quick, /多出 1 个可选节点/);
+  assert.doesNotMatch(quick, /id="remember"|<示例>|<策略组>|<证书校验>/);
+  assert.deepEqual(nodes.map(reviewTab), ['original','new','excluded']);
+  view.review.can_remember = true;
+  const detail = selectionReview({...input, details:true, remember:true});
+  assert.match(detail, /id="remember" type="checkbox" checked/);
+  assert.match(detail, /&lt;日本&gt;/);
+  assert.match(detail, /确认并更新订阅/);
+  assert.match(detail, /已过滤/);
+  assert.equal(lostPins(view, [{...nodes[0], pinned:true}], new Set()), 1);
+  assert.equal(lostPins(view, [{...nodes[0], pinned:true}], input.selected), 0);
+});
+
+test('source row routes a pending review to the editor independently of the error wording', () => {
+  const row = render({ok:false, stale:true, error:'变更', needs_review:true,
+    review:{suggested:5, new:1}, incident:{count:3}});
+  assert.match(row, /等待确认/);
+  assert.match(row, /可沿用 5 个/);
+  assert.match(row, /累计 3 次/);
+  assert.match(row, /sub:nodes:sample-x/);
+  assert.match(render({authorized:true, pending_recovery:true}), /通知回执待核对/);
+});
 const draft = {mode: 'node', node: own};
 
 test('four route choices open outside the source row and keep legacy labels', () => {

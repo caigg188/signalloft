@@ -222,7 +222,7 @@ def cleanup(config, db):
         logging.getLogger(__name__).warning("Telegram credential cleanup deferred")
 
 
-def alert(config, kind, topic, recovery, text, previously_active=False, last_at=None):
+def alert(config, kind, topic, recovery, text, previously_active=False, last_at=None, *, retries=None, since=None):
     """Record failures and recoveries per recipient, including ambiguous deliveries."""
     try:
         with closing(sqlite3.connect(history_db_path(config), timeout=2)) as db:
@@ -237,6 +237,7 @@ def alert(config, kind, topic, recovery, text, previously_active=False, last_at=
                 # Import the old shared incident exactly once, only for the legacy channel.
                 if (
                     previously_active
+                    and since is None
                     and channel.source == "external"
                     and not db.execute(
                         "SELECT 1 FROM telegram_event WHERE topic=? LIMIT 1", (key,)
@@ -251,6 +252,8 @@ def alert(config, kind, topic, recovery, text, previously_active=False, last_at=
             for target, chat in channel.targets(config).items():
                 with dispatch:
                     if channel != read(config, db):
+                        if retries is not None:
+                            retries.append(int(util.now().timestamp()) + 60)
                         return False
                     now = int(util.now().timestamp())
                     row = db.execute(
@@ -261,14 +264,17 @@ def alert(config, kind, topic, recovery, text, previously_active=False, last_at=
                     # active=1 if a notification might have arrived. 2 records a
                     # definitive refusal for this incident, without sending a recovery.
                     last, result, sent, retry_at = row or (0, "", now, 0)
+                    if since is not None and sent < since:
+                        last, result, retry_at = 0, "", 0
                     repeat = kind == "google" and (
                         now - sent >= 3600 * float(config.get("monitor", {}).get("alert_repeat_hours", 24))
                     )
-                    if recovery and last != 1:
-                        if last:
+                    if recovery and (last != 1 or (kind == "refresh" and result == "unknown")):
+                        if last or result == "retry":
                             with db:
                                 db.execute(
-                                    "UPDATE telegram_event SET active=0 WHERE topic=? AND recipient=?",
+                                    "UPDATE telegram_event SET active=0,state='closed',retry_at=0 "
+                                    "WHERE topic=? AND recipient=?",
                                     (key, target),
                                 )
                         continue
@@ -276,6 +282,8 @@ def alert(config, kind, topic, recovery, text, previously_active=False, last_at=
                         active = True
                         continue
                     if now < retry_at:
+                        if retries is not None:
+                            retries.append(retry_at)
                         active |= bool(last)
                         continue
                     with db:
@@ -288,6 +296,8 @@ def alert(config, kind, topic, recovery, text, previously_active=False, last_at=
                     )
                     if outcome == "retry":
                         pending = last
+                        if retries is not None:
+                            retries.append(now + max(delay, 60))
                     elif recovery:
                         pending = 0
                     else:
@@ -307,4 +317,6 @@ def alert(config, kind, topic, recovery, text, previously_active=False, last_at=
             return not active if recovery else active
     except (sqlite3.Error, OSError, ValueError):
         logging.getLogger(__name__).warning("Telegram alert unavailable")
+        if retries is not None:
+            retries.append(int(util.now().timestamp()) + 300)
         return False
