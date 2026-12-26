@@ -147,10 +147,10 @@ test('AI and Google have separate pins, paths and diagnostic targets, even when 
   assert.equal(scenes().length, 7);
   const flow = exits();
   assert.match(flow, /class="card exitFlow"/);
-  assert.match(flow, /class="ef-chain"/);
+  assert.match(flow, /class="ef-strategy /);
   assert.match(flow, /data-act="exitconn:scene:/);
   assert.match(flow, /data-act="exitconn:group:/);
-  assert.match(flow, /class="ef-gname">美国自动选择</);
+  assert.match(flow, /<span>美国自动选择</);
   assert.equal((flow.match(/class="ef-exit(?=[ "])/g) || []).length, 5);
   await diagnosticAction('diag:google');
   assert.match(elements['#dialog'].innerHTML, /当前选择.*Google.*节点 &lt;49&gt;/);

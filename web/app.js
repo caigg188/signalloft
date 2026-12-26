@@ -18,10 +18,8 @@ import {
   nodeFor,
   last,
 } from './ui.js';
-import {
-  home, exits, traffic, updateTraffic, updateCounts, listConnections,
-  drawExitFlow, exitConnectionAction,
-} from './gateway.js';
+import { home, exits, traffic, updateTraffic, listConnections } from './gateway.js';
+import { exitConnectionAction, refreshExitConnections } from './exits.js';
 import {
   filt, nodeList, showRows, resetNodeFilters, nodeDetail, nodeAction, refreshNodeDetail, confirmProbe, probeAction,
 } from './nodes.js';
@@ -154,17 +152,23 @@ function render() {
     return;
   }
   $('#page').className = hash === 'nodes' ? 'nodeReview' : ['report', 'diagnostics', 'subscriptions'].includes(hash) ? 'B' : '';
-  $('#page').innerHTML = views[hash]();
+  const page = $('#page');
+  if (hash === 'exits' && $('.exitFlow')) {
+    // Periodic status refresh should not restart a pulse or steal keyboard focus.
+    const template = document.createElement('template');
+    template.innerHTML = exits();
+    if (page.childNodes.length !== template.content.childNodes.length ||
+        [...page.childNodes].some((node, i) => !node.isEqualNode(template.content.childNodes[i]))) {
+      page.replaceChildren(template.content);
+    }
+  } else page.innerHTML = views[hash]();
   if (hash === 'nodes') {
     showRows();
     if (scroll !== null && scrollY !== scroll) scrollTo(0, scroll);
     updateNodeTop();
   }
   refreshNodeDetail();
-  if (hash === 'exits') {
-    updateCounts();
-    requestAnimationFrame(drawExitFlow);
-  }
+  if (hash === 'exits') refreshExitConnections();
   if (hash === 'report') updateSourceSummary();
 }
 function warning(msg) {
@@ -187,7 +191,6 @@ async function refresh(force = false) {
       $('#fetchDialog').open ||
       $('#ipDrawer').open ||
       $('#tgDialog').open ||
-      $('#exitConnections').open ||
       vm.ipJob ||
       vm.ipBatch ||
       vm.batch ||
@@ -468,6 +471,7 @@ document.addEventListener('submit', (e) => {
 });
 addEventListener('hashchange', move);
 document.addEventListener('visibilitychange', () => {
+  document.documentElement.classList.toggle('pageHidden', document.hidden);
   if (!document.hidden) {
     refresh();
     updateTraffic();
