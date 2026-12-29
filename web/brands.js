@@ -91,6 +91,10 @@ export function identityIcon(dim, value, size = 24) {
     if (!host || /\.(?:local|lan|internal|arpa)$/.test(host)) return '';
     const key = matchHost(host);
     if (key) return brandImage(key, size);
+    // The generated CloudFront distribution hostname identifies a CDN only.
+    // Keep siteBrand neutral for tenants and never infer the customer or app.
+    if (/^d[a-z0-9]{12,14}\.cloudfront\.net$/.test(host))
+      return `<span title="CDN · Amazon CloudFront">${brandImage('amazon-web-services', size)}</span>`;
     label = host.replace(/^(?:www\d*|m|api|cdn)\.(?=[^.]+\.)/, '');
     if (label.startsWith('xn--')) return '';
   } else if (dim === 'app') {

@@ -27,7 +27,24 @@ ROLE = re.compile(r"(?: helper)? \((?:aperitif(?: (?:alerts|renderer|gpu|plugin|
 GENERIC = {"", "app", "helper", "electron", "java", "launcher", "node", "python", "python3",
            "bash", "zsh", "sh", "bun", "curl", "system", "unknown", "null", "helpd",
            "com.apple.webkit.networking"}
-PARENTS = {"ego": "com.citrolabs.ego.lite", "magpie-bun": "com.yetone.magpie"}
+# Exact executables shipped inside these bundles. Resolve only through the
+# existing index so an absent or ambiguous parent cannot supply an icon.
+PARENTS = {
+    "ego": "com.citrolabs.ego.lite",
+    "egoupdater": "com.citrolabs.ego.lite",
+    "magpie-bun": "com.yetone.magpie",
+    "chatterflyservices": "com.tencent.inputmethod.chatterfly",
+    "chatterflytaskmanager": "com.tencent.inputmethod.chatterfly",
+    "doubaoimesettings": "com.bytedance.inputmethod.doubaoime",
+    "uuremoteserver": "com.netease.uuremote",
+    "uuremoteservice": "com.netease.uuremote",
+    "uuremoteupdater": "com.netease.uuremote",
+    "uuremotedaemon": "com.netease.uuremote",
+    "wpscloudsvr": "com.kingsoft.wpsoffice.mac",
+    "promecefpluginhost": "com.kingsoft.wpsoffice.mac",
+    "wecom-agent": "com.tencent.weworkmac",
+    "wecomagentassistant": "com.tencent.weworkmac",
+}
 
 
 def _key(name: str) -> str:

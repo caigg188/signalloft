@@ -46,6 +46,23 @@ class AppIconsTest(unittest.TestCase):
                     "NotMuse", "Muse Tools", "file:///Applications/Muse.app", "../Muse", "Muse\n", None):
             self.assertIsNone(icons._match(idx, bad), bad)
 
+    def test_companion_executables_require_one_installed_parent(self):
+        chatter = self.app("Chatterfly", "com.tencent.inputmethod.chatterfly")
+        wps = self.app("wpsoffice", "com.kingsoft.wpsoffice.mac")
+        remote = self.app("UURemote", "com.netease.uuremote")
+        ego = self.app("ego lite", "com.citrolabs.ego.lite")
+        index = icons._index((self.root,))
+        for name, app in {
+            "ChatterflyServices": chatter, "chatterflytaskmanager": chatter,
+            "wpscloudsvr": wps, "promecefpluginhost": wps,
+            "UURemoteServer": remote, "UURemoteUpdater": remote, "EgoUpdater": ego,
+        }.items():
+            self.assertEqual(icons._match(index, name), app)
+        for name in ("EgoUpdaterBackup", "Updater", "ChatterflyService", "wecom-agent", "uv"):
+            self.assertIsNone(icons._match(index, name))
+        self.app("Other WPS", "com.kingsoft.wpsoffice.mac")
+        self.assertIsNone(icons._match(icons._index((self.root,)), "wpscloudsvr"))
+
     def test_skip_broken_bundles_and_links_outside_install_roots(self):
         self.app("Good", "com.good")
         self.app("Bad", "com.bad").joinpath("Contents/Info.plist").write_bytes(b"not a plist")

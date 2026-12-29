@@ -21,6 +21,20 @@ const systemIcons = new Map([
   ['nsurlsessiond', 'download'], ['softwareupdated', 'refresh'], ['storedownloadd', 'download'],
   ['apsd', 'bell'], ['cloudd', 'upload'], ['bird', 'folder'], ['trustd', 'shield'],
   ['mdnsresponder', 'network'], ['networkserviceproxy', 'network'], ['timed', 'clock'],
+  ['passwordbreachagent', 'shield'], ['transparencyd', 'shield'], ['webprivacyd', 'shield'],
+  ['adprivacyd', 'shield'], ['com.apple.safari.safebrowsing.s', 'shield'],
+  ['akd', 'key'], ['authenticationservicesagent', 'key'], ['appleidsettings', 'key'],
+  ['accountsd', 'person'], ['appleaccountd', 'person'], ['amsaccountsd', 'person'],
+  ['appstoreagent', 'download'], ['managedappdistributionagent', 'download'], ['storekitagent', 'box'],
+  ['betaenrollmentagent', 'refresh'], ['softwareupdatenotificationmanag', 'refresh'],
+  ['com.apple.geod', 'pin'], ['findmylocateagent', 'pin'], ['searchpartyuseragent', 'search'],
+  ['parsecd', 'search'], ['tipsd', 'info'], ['sharingd', 'network'], ['identityservicesd', 'msg'],
+  ['imtransferagent', 'msg'], ['icloudnotificationagent', 'bell'], ['remindd', 'bell'],
+  ['addressbooksourcesync', 'person'], ['familycircled', 'person'], ['homed', 'home'],
+  ['cloudphotod', 'upload'], ['mstreamd', 'upload'], ['itunescloudd', 'upload'],
+  ['com.apple.icloudhelper', 'upload'], ['icloudwebd', 'globe'], ['com.apple.safariplatformsupport', 'globe'],
+  ['amplibraryagent', 'folder'], ['ampartworkagent', 'folder'], ['amsondevicestoraged', 'db'],
+  ['wallpaperaerialsextension', 'monitor'], ['photoanalysisd', 'eye'],
 ]);
 
 // The browser keeps only a small working set. Replacing the map also invalidates

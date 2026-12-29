@@ -55,7 +55,7 @@ export const catalog = [
   ['x', 'x.com twitter.com twitter.jp twimg.com t.co', 'Twitter|com.twitter.twitter-mac|Twitter for Mac|com.twitter.android'],
   ['wechat', 'wechat.com weixin.qq.com wx.qq.com wechatpay.cn weixin.com servicewechat.com wxaurl.cn wxmpurl.cn', 'WeChat|Weixin|微信|com.tencent.xinWeChat|com.tencent.mm|com.tencent.xin|WeChatAppEx|WeChatApp'],
   ['qq', 'im.qq.com qzone.qq.com imqq.com idqqimg.com', 'QQ|腾讯QQ|QQNT|com.tencent.qq|QQMac|com.tencent.mobileqq|com.tencent.mqq'],
-  ['tencent', 'qq.com tencent.com tencent.cn gtimg.com gtimg.cn gtimg.com.cn qpic.cn qlogo.cn qq.com.cn'],
+  ['tencent', 'qq.com tencent.com tencent.cn gtimg.com gtimg.cn gtimg.com.cn qpic.cn qlogo.cn qq.com.cn chatterfly.cn chatterflycdn.com'],
   ['baidu', 'baidu.com baidu.cn bdstatic.com baidu.com.cn baidustatic.com baiducontent.com baidu-cdn.cn baidu-cdn.com baidu-cdn.net bdimg.com ai.baidu.com', '百度|Baidu|com.baidu.searchbox|百度AI搜索'],
   ['weibo', 'weibo.com weibo.cn t.cn wbimg.cn wbimg.com', '微博|Weibo|新浪微博|com.sina.weibo'],
   ['zhihu', 'zhihu.com zhimg.com', '知乎|Zhihu|com.zhihu.android'],
@@ -67,7 +67,7 @@ export const catalog = [
   ['facebook', 'facebook.com fb.com facebook.net fbcdn.net', 'Facebook|com.facebook.katana|com.facebook.orca'],
   ['instagram', 'instagram.com cdninstagram.com ig.me igcdn.com', 'Instagram|com.instagram.android'],
   ['whatsapp', 'whatsapp.com whatsapp.net wa.me whatsappbrand.com', 'WhatsApp|WhatsApp Desktop|WhatsApp Beta|WhatsApp Business|com.whatsapp|net.whatsapp.WhatsApp'],
-  ['meta', 'meta.com'],
+  ['meta', 'meta.com fbaipublicfiles.com'],
   ['threads', 'threads.net threads.com', 'Threads'],
   ['slack', 'slack.com slack-edge.com slack-imgs.com', 'Slack|com.tinyspeck.slackmacgap|com.tinyspeck.chatlyio'],
   ['reddit', 'reddit.com redd.it redditmedia.com redditstatic.com reddithelp.com redditinc.com redditspace.com', 'Reddit|com.reddit.frontpage'],
@@ -81,8 +81,8 @@ export const catalog = [
   ['zoom', 'zoom.us zoom.com zoom.cn', 'Zoom|zoom.us|Zoom Workplace|us.zoom.xos|us.zoom.videomeetings|ZoomOpener'],
 
   // AI products. Shared API hosts identify their provider, never a particular client.
-  ['openai', 'openai.com chatgpt.com oaistatic.com oaiusercontent.com chat.com searchgpt.com oaistatsig.com', 'ChatGPT|OpenAI|com.openai.chat|ChatGPT Desktop|ChatGPT Atlas|com.openai.chatgpt|com.openai.atlas|com.openai.chatgpt.atlas|ChatGPT for Mac'],
-  ['codex', 'codex.openai.com', 'Codex|OpenAI Codex|com.openai.codex|Codex CLI|codex-cli|Codex Desktop|codex-aarch64-apple-darwin|codex-x86_64-apple-darwin'],
+  ['openai', 'openai.com chatgpt.com oaistatic.com oaiusercontent.com chat.com searchgpt.com oaistatsig.com', 'ChatGPT|OpenAI|com.openai.chat|ChatGPT Desktop|ChatGPT Atlas|com.openai.chatgpt|com.openai.atlas|com.openai.chatgpt.atlas|ChatGPT for Mac|ChatGPT Dot'],
+  ['codex', 'codex.openai.com', 'Codex|OpenAI Codex|com.openai.codex|Codex CLI|codex-cli|Codex Desktop|codex-aarch64-apple-darwin|codex-x86_64-apple-darwin|SkyComputerUseService'],
   ['claude-ai', 'claude.ai claude.com claude.app claude.dev claude.new claudeusercontent.com claudemcpclient.com claudemcpcontent.com clau.de', 'Claude|Claude Desktop|com.anthropic.claudefordesktop|Claude for Desktop|com.anthropic.claude|Claude Cowork|Claude Desktop (Beta)'],
   ['anthropic', 'anthropic.com'],
   ['claudecode', 'code.claude.com', 'Claude Code|Claude Code CLI|claude-code|Claude Code Desktop'],
@@ -93,7 +93,7 @@ export const catalog = [
   ['deepseek', 'deepseek.com deepseeksvc.com', 'DeepSeek|深度求索|DeepSeek Chat|com.deepseek.chat'],
   ['kimi', 'kimi.com kimi.ai kimi.moonshot.cn', 'Kimi|Kimi 智能助手|Kimi Chat|Kimi Code|Kimi CLI|Kimi Code CLI|kimi-cli|Kimi AI'],
   ['moonshot', 'moonshot.cn moonshot.ai', 'Moonshot AI'],
-  ['qwen', 'qianwen.com qwen.ai qwenlm.ai tongyi.aliyun.com qianwen.aliyun.com qianwenai.com tongyi.com', '千问|通义千问|Qwen|通义|Qwen Chat|Qwen Code|qwen-code|Qwen Code CLI'],
+  ['qwen', 'qianwen.com qwen.ai qwenlm.ai tongyi.aliyun.com qianwen.aliyun.com qianwenai.com tongyi.com qwenwork.cn', '千问|通义千问|Qwen|通义|Qwen Chat|Qwen Code|qwen-code|Qwen Code CLI|QwenWork|千问办公'],
   ['doubao', 'doubao.com doubaoapps.com doubaocdn.com', '豆包|Doubao|豆包电脑版|Doubao Desktop'],
   ['coze', 'coze.cn coze.com cozecdn.com cozesdk.com', '扣子|Coze|Coze Studio'],
   ['workbuddy', 'workbuddy.ai', 'WorkBuddy|腾讯WorkBuddy|com.tencent.workbuddy.mac|WorkBuddy AI'],
@@ -104,9 +104,10 @@ export const catalog = [
   ['zai', 'z.ai', 'Z.ai|Z.ai Desktop'],
   ['minimax', 'minimax.io minimaxi.com minimax.chat', 'MiniMax'],
   ['siliconcloud', 'siliconflow.cn siliconflow.com', 'SiliconFlow'],
+  ['models-dev', 'models.dev'],
   ['modelscope', 'modelscope.cn modelscope.com', 'ModelScope|魔搭'],
   ['jimeng', 'jimeng.jianying.com', '即梦AI|即梦'],
-  ['trae', 'trae.ai trae.cn trae.com.cn', 'Trae|Trae CN|Trae Beta|cn.trae.app|TRAE IDE'],
+  ['trae', 'trae.ai trae.cn trae.com.cn trae.guru mchost.guru mcbaas.work mcprev.cn', 'Trae|Trae CN|Trae Beta|cn.trae.app|TRAE IDE'],
   ['grok', 'grok.com grok.x.com grok.x.ai', 'Grok|Grok AI|ai.x.grok|Grok Desktop'],
   ['xai', 'x.ai'],
   ['huggingface', 'huggingface.co hf.co', 'Hugging Face'],
@@ -132,7 +133,8 @@ export const catalog = [
     'bytedance',
     'bytedance.com bytedance.cn bytedance.net bytedanceapi.com bytefcdnrd.com bytefcdn.com bytecdn.com bytecdn.cn bytecdn.net ' +
     'byteimg.com bytegecko.com bytescm.com bytetos.com zijieapi.com zijieapi.cn zijieapi.net zijiecdn.com zijieimg.com pstatp.com ' +
-    'snssdk.com zjcdn.com byteimgc.com byteacctimg.com byteoversea.com byted-static.com bytedcdn.com bytedns.net byteintl.net',
+    'snssdk.com zjcdn.com byteimgc.com byteacctimg.com byteoversea.com byted-static.com bytedcdn.com bytedns.net byteintl.net ' +
+    'bytedns.com bytegoofy.com bytegslb.com bytetstatic.com bytetstatic.net toscdn.com ecombdimg.com',
   ],
   ['bitiful', 'bitiful.com bitiful.net', '缤纷云', 'initial'],
   [
@@ -143,6 +145,7 @@ export const catalog = [
     'google.com.co google.com.mx google.com.my google.com.ph google.com.pk google.com.sa google.com.tr google.com.ua google.com.vn ' +
     'google.cz google.de google.dk google.es google.fi google.fr google.gr google.hu google.ie google.it google.nl google.no ' +
     'google.pl google.pt google.ro google.ru google.se',
+    'GoogleUpdater',
   ],
   ['gmail', 'gmail.com mail.google.com googlemail.com', 'Gmail|com.google.android.gm'],
   ['google-drive', 'drive.google.com drive.googleapis.com', 'Google Drive|Google Drive File Stream|GoogleDriveFS|Google Drive for desktop|GoogleDrive|com.google.drivefs'],
@@ -154,22 +157,22 @@ export const catalog = [
   ['google-meet', 'meet.google.com', 'Google Meet'],
   ['google-translate', 'translate.google.com translate.googleapis.com', 'Google Translate'],
   ['google-play', 'play.google.com play.googleapis.com', 'Google Play|com.android.vending'],
-  ['google-cloud', 'cloud.google.com', 'Google Cloud'],
-  ['google-chrome', 'chrome.com chromewebstore.google.com chrome.google.com', 'Google Chrome|Google Chrome Beta|Google Chrome Canary|Google Chrome Dev|Chrome|com.google.Chrome|Chrome Canary|Google Chrome for Testing|com.android.chrome|com.google.Chrome.beta|com.google.Chrome.dev|com.google.Chrome.canary'],
+  ['google-cloud', 'cloud.google.com storage.googleapis.com', 'Google Cloud|gcloud|gsutil'],
+  ['google-chrome', 'chrome.com chromewebstore.google.com chrome.google.com optimizationguide-pa.googleapis.com content-autofill.googleapis.com', 'Google Chrome|Google Chrome Beta|Google Chrome Canary|Google Chrome Dev|Chrome|com.google.Chrome|Chrome Canary|Google Chrome for Testing|com.android.chrome|com.google.Chrome.beta|com.google.Chrome.dev|com.google.Chrome.canary'],
   ['chromium', 'chromium.org', 'Chromium|org.chromium.Chromium|Chromium Browser|chromium-browser'],
   ['appstore', 'apps.apple.com appstore.com', 'App Store|com.apple.AppStore'],
   ['xcode', '', 'Xcode|Xcode-beta|com.apple.dt.Xcode|xcodebuild|xcrun|Xcode Previews'],
   ['safari', '', 'Safari|Safari Technology Preview|com.apple.Safari|MobileSafari|com.apple.mobilesafari|com.apple.SafariTechnologyPreview'],
   [
     'apple',
-    'apple.com apple.com.cn mzstatic.com aaplimg.com apple-dns.net apple-dns.com apple-dns.cn apple-dns.com.cn itunes.com apple.ae ' +
+    'apple.com apple.com.cn cdn-apple.com mzstatic.com aaplimg.com apple-dns.net apple-dns.com apple-dns.cn apple-dns.com.cn itunes.com apple.ae ' +
     'apple.at apple.be apple.ca apple.ch apple.cl apple.cn apple.co.jp apple.co.kr apple.co.nz apple.co.th apple.co.uk apple.com.au ' +
     'apple.com.br apple.com.co apple.com.mx apple.com.my apple.com.sg apple.com.tr apple.com.tw apple.cz apple.de apple.dk apple.es ' +
     'apple.fi apple.fr apple.hu apple.ie apple.in apple.it apple.jp apple.kr apple.nl apple.no apple.pk apple.pl apple.pt apple.ro ' +
     'apple.ru apple.sa apple.se apple.sg apple.tw apple.uk',
     'Apple Store|softwareupdated',
   ],
-  ['icloud', 'icloud.com icloud.com.cn icloud-content.com me.com', 'iCloud|iCloud Drive|iCloud Photos|iCloudDrive|iCloudDriveFileProvider'],
+  ['icloud', 'icloud.com icloud.com.cn icloud-content.com apple-cloudkit.com me.com', 'iCloud|iCloud Drive|iCloud Photos|iCloudDrive|iCloudDriveFileProvider'],
   ['duckduckgo', 'duckduckgo.com duck.ai duck.com', 'DuckDuckGo|DuckDuckGo Privacy Browser'],
   ['brave', 'brave.com', 'Brave|Brave Browser|Brave Browser Beta|Brave Browser Nightly|com.brave.Browser|Brave-Browser|brave-browser-stable'],
   ['firefox', 'firefox.com', 'Firefox|Firefox Developer Edition|Firefox Nightly|org.mozilla.firefox|org.mozilla.firefoxbeta|firefox-bin'],
@@ -192,23 +195,32 @@ export const catalog = [
   ['microsoft-powerpoint', '', 'Microsoft PowerPoint|PowerPoint|POWERPNT|com.microsoft.Powerpoint'],
 
   // Development, network and utilities. Do not attribute tenants of github.io, vercel.app, etc.
-  ['github', 'github.com githubassets.com githubusercontent.com github.dev ghcr.io github.blog github.community githubstatus.com githubsupport.com', 'GitHub Desktop|GitHub CLI|com.github.GitHubClient|GitHubDesktop'],
+  ['github', 'github.com githubassets.com githubusercontent.com github.dev ghcr.io github.blog github.community githubstatus.com githubsupport.com', 'GitHub Desktop|GitHub CLI|gh|com.github.GitHubClient|GitHubDesktop'],
   ['githubcopilot', 'githubcopilot.com copilot.github.com copilot-proxy.githubusercontent.com', 'GitHub Copilot|GitHub Copilot CLI|GitHub Copilot for Xcode|Copilot CLI'],
   ['gitlab', 'gitlab.com', 'GitLab'],
   ['git', 'git-scm.com', 'git|git-remote-https|git-remote-http|git-lfs'],
   ['gitee', 'gitee.com', 'Gitee'],
   ['bitbucket', 'bitbucket.org', 'Bitbucket'],
-  ['docker', 'docker.com docker.io dockerhub.com', 'Docker|Docker Desktop|com.docker.backend|com.docker.docker|dockerd|com.docker.build|docker-compose|Docker Desktop Backend'],
+  ['docker', 'docker.com docker.io dockerhub.com', 'Docker|Docker Desktop|com.docker.backend|com.docker.docker|dockerd|com.docker.build|docker-compose|Docker Desktop Backend|docker-agent|docker-buildx|com.docker.vpnkit'],
   ['npm', 'npmjs.org npmjs.com', 'npm'],
   ['nodejs', 'nodejs.org', 'Node.js|node'],
   ['python', 'python.org', 'python|python2|python3|pythonw|Python Launcher|org.python.python'],
   ['pypi', 'pypi.org pythonhosted.org', 'pip|pip3'],
+  ['uv', '', 'uv|uvx'],
   ['stackoverflow', 'stackoverflow.com', 'Stack Overflow'],
   ['visual-studio-code', 'code.visualstudio.com', 'Visual Studio Code|Visual Studio Code - Insiders|VS Code|VSCode|com.microsoft.VSCode|Code - Insiders|com.microsoft.VSCodeInsiders|VSCode Insiders'],
   ['jetbrains-toolbox', '', 'JetBrains Toolbox|JetBrains Toolbox App'],
   ['vercel', 'vercel.com ai-gateway.vercel.sh', 'Vercel'],
   ['netlify', 'netlify.com', 'Netlify'],
-  ['cloudflare', 'cloudflare.com cloudflare-dns.com cloudflareinsights.com cloudflare.net', 'Cloudflare WARP|Cloudflare One Agent|cloudflared'],
+  // Service endpoints identify the infrastructure, never the tenant or client.
+  [
+    'cloudflare',
+    'cloudflare.com cloudflare.net cloudflare.dev cloudflare-dns.com cloudflare-ech.com cloudflare-gateway.com ' +
+    'cloudflareinsights.com cloudflarestorage.com r2.dev cloudflarestream.com videodelivery.net imagedelivery.net ' +
+    'cloudflareaccess.com cloudflareclient.com cloudflarewarp.com cloudflarestatus.com cloudflaressl.com ' +
+    'cloudflarechallenge.com cloudflareworkers.com cfargotunnel.com argotunnel.com one.one.one',
+    'Cloudflare WARP|Cloudflare One Agent|cloudflared|warp-cli|warp-svc',
+  ],
   ['csdn', 'csdn.net', 'CSDN'],
   ['juejin', 'juejin.cn juejin.im', '掘金|稀土掘金'],
   ['tailscale', 'tailscale.com', 'Tailscale|tailscaled|io.tailscale.ipn.macos'],
@@ -240,10 +252,23 @@ export const catalog = [
     'amazon.red amazon.sa amazon.se amazon.sg',
     'Amazon',
   ],
-  ['amazon-web-services', 'aws.amazon.com aws.dev', 'AWS CLI'],
-  ['alibabacloud', 'aliyun.com alibabacloud.com', '阿里云|Alibaba Cloud|Aliyun'],
-  ['tencentcloud', 'cloud.tencent.com tencentcloud.com', '腾讯云|Tencent Cloud'],
-  ['taobao', 'taobao.com tb.cn taobaocdn.com', '淘宝|Taobao|手机淘宝|com.taobao.taobao'],
+  ['amazon-web-services', 'aws.amazon.com aws.dev', 'AWS CLI|aws'],
+  ['tsinghua', 'tsinghua.edu.cn'],
+  [
+    'alibabacloud',
+    'aliyun.com alibabacloud.com aliyuncs.com aliyuncdn.com aliyuncdn.net aliyunfile.com aliyunpds.com ' +
+    'alicloudapi.com alicloudccp.com alidns.com alibabadns.com aligfwaf.com alikunlun.com alikunlun.net ' +
+    'myalicdn.com cdngslb.com tbcache.com',
+    '阿里云|Alibaba Cloud|Aliyun|ossutil|ossutil64',
+  ],
+  [
+    'tencentcloud',
+    'cloud.tencent.com tencentcloud.com tencentcloudapi.com qcloud.com qcloudcdn.com qcloudimg.com qcloudns.com ' +
+    'myqcloud.com qcloudcos.com qcloudcos.cn qcloudcos.com.cn tencentcos.cn tencentcos.com tencentcos.com.cn ' +
+    'smtcdns.com smtcdns.net cdntips.com cdntips.net tcdnlive.com tcdnvod.com tcdnos.com tcdnos.net',
+    '腾讯云|Tencent Cloud|coscli|tccli',
+  ],
+  ['taobao', 'taobao.com tb.cn taobaocdn.com tbcdn.cn', '淘宝|Taobao|手机淘宝|com.taobao.taobao'],
   ['alipay', 'alipay.com alipayobjects.com alipay.com.cn alipay.hk', '支付宝|Alipay|AlipayHK|com.eg.android.AlipayGphone'],
   ['meituan', 'meituan.com', '美团|Meituan|com.sankuai.meituan'],
   ['huawei', 'huawei.com', '华为|Huawei'],
@@ -276,7 +301,12 @@ export const catalog = [
   ['azureai', 'ai.azure.com', 'AzureAI'],
   ['baai', 'baai.ac.cn', 'BAAI'],
   ['baichuan', 'baichuan-ai.com', '百川智能|Baichuan'],
-  ['baiducloud', 'cloud.baidu.com', '百度智能云|Baidu Cloud'],
+  [
+    'baiducloud',
+    'cloud.baidu.com bcebos.com baidubce.com bdcloudapi.com baiduyuncdn.com baiduyuncdn.cn baiduyuncdn.net ' +
+    'bdydns.cn bdydns.com bdydns.net jomodns.cn jomodns.com jomodns.net jomocdn.cn jomocdn.net',
+    '百度智能云|Baidu Cloud|bcecmd',
+  ],
   ['bailian', 'bailian.console.aliyun.com bailian.aliyun.com', '阿里云百炼'],
   ['baseten', 'baseten.co', 'Baseten'],
   ['bfl', 'bfl.ai blackforestlabs.ai'],
@@ -345,7 +375,7 @@ export const catalog = [
   ['hedra', 'hedra.com', 'Hedra'],
   ['hermesagent', 'hermes-agent.nousresearch.com', 'Hermes Agent|HermesAgent'],
   ['higress', 'higress.cn', 'Higress'],
-  ['huaweicloud', 'huaweicloud.com', '华为云|Huawei Cloud'],
+  ['huaweicloud', 'huaweicloud.com myhuaweicloud.com myhuaweicloud.cn', '华为云|Huawei Cloud|obsutil'],
   ['hyperbolic', 'hyperbolic.xyz', 'Hyperbolic'],
   ['ideogram', 'ideogram.ai', 'Ideogram'],
   ['iflytekcloud', 'xfyun.cn', '科大讯飞'],
@@ -535,7 +565,7 @@ export const catalog = [
   ['baidupan', 'pan.baidu.com yun.baidu.com baidupcs.com', '百度网盘|BaiduNetdisk|BaiduNetdisk_mac|BaiduYunGuanjia|com.baidu.netdisk|com.baidu.BaiduNetdisk-mac'],
   ['baiduwenku', 'wenku.baidu.com', '百度文库', 'initial'],
   ['tieba', 'tieba.baidu.com tieba.com', '百度贴吧', 'initial'],
-  ['wecom', 'work.weixin.qq.com', '企业微信|WeCom|WXWork|com.tencent.WeWorkMac|com.tencent.wework'],
+  ['wecom', 'work.weixin.qq.com', '企业微信|WeCom|WXWork|com.tencent.WeWorkMac|com.tencent.wework|wecom-agent|WeComAgentAssistant'],
   ['wechat-channels', 'channels.weixin.qq.com', '视频号助手|微信视频号助手'],
   ['qqmail', 'mail.qq.com foxmail.com qqmail.com', 'QQ邮箱|Foxmail', 'initial'],
   ['qqmusic', 'y.qq.com music.qq.com qqmusic.com', 'QQ音乐|QQMusic|QQ Music|com.tencent.QQMusicMac|com.tencent.qqmusic', 'initial'],
@@ -544,11 +574,11 @@ export const catalog = [
   ['qqdocs', 'docs.qq.com', '腾讯文档|Tencent Docs', 'initial'],
   ['weiyun', 'weiyun.com', '腾讯微云|Weiyun', 'initial'],
   ['dingtalk', 'dingtalk.com dingtalk.cn dingding.xin', 'DingTalk|钉钉|com.alibaba.DingTalkMac|com.alibaba.android.rimet'],
-  ['wps', 'wps.com wps.cn kdocs.cn wpscdn.cn', 'WPS Office|WPS|金山文档|WPSOffice|com.kingsoft.wpsoffice.mac', 'initial'],
+  ['wps', 'wps.com wps.cn kdocs.cn wpscdn.cn', 'WPS Office|WPS|金山文档|WPSOffice|com.kingsoft.wpsoffice.mac|wpscloudsvr|promecefpluginhost', 'initial'],
   ['quark', 'quark.cn', '夸克|Quark|夸克浏览器', 'initial'],
   ['quarkpan', 'pan.quark.cn', '夸克网盘|QuarkCloudDrive'],
   ['alipan', 'alipan.com aliyundrive.com aliyundrive.net', '阿里云盘|阿里云盘客户端|AliyunDrive|Alipan'],
-  ['alibaba', 'alibaba.com alibaba-inc.com alicdn.com alibaba.net aliapp.org', 'Alibaba|阿里巴巴'],
+  ['alibaba', 'alibaba.com alibaba-inc.com alicdn.com alibaba.net aliapp.org aliimg.com alibabausercontent.com alibabagroup.com', 'Alibaba|阿里巴巴'],
   ['alibaba1688', '1688.com', '阿里巴巴1688', 'initial'],
   ['tmall', 'tmall.com tmall.hk tmall.net', '天猫|Tmall', 'initial'],
   ['jd', 'jd.com jd.hk jdcdn.com 360buy.com 360buyimg.com jdimg.com', '京东|京东商城|com.jingdong.app.mall', 'initial'],
@@ -566,7 +596,7 @@ export const catalog = [
   ['china-telecom', '189.cn chinatelecom.com.cn', '中国电信'],
   ['china-unicom', '10010.com chinaunicom.com.cn', '中国联通'],
   ['xiaomi', 'mi.com xiaomi.com xiaomi.net xiaomi.cn miui.com mi-img.com miwifi.com mijia.com', '小米|小米商城|米家|Mi Home'],
-  ['netease', '163.com 126.com 126.net netease.com 163mail.com', '网易|网易邮箱大师|MailMaster', 'initial'],
+  ['netease', '163.com 126.com 126.net 127.net netease.com 163mail.com netease-inc.com netease.im 163yun.com static163.net', '网易|网易邮箱大师|MailMaster'],
   ['neteasemail', 'mail.163.com mail.126.com', '网易邮箱', 'initial'],
   ['youdao', 'youdao.com', '网易有道词典|有道词典|YoudaoDict|Youdao', 'initial'],
   ['sina', 'sina.com sina.com.cn sina.cn sinaimg.cn sinaimg.com sinajs.cn', '新浪新闻', 'initial'],
@@ -934,7 +964,7 @@ export const catalog = [
   ['androidstudio', 'developer.android.com', 'Android Studio|studio64'],
   ['android', 'android.com android.clients.google.com', 'Android'],
   ['kotlin', 'kotlinlang.org'],
-  ['go', 'go.dev golang.org goproxy.cn'],
+  ['go', 'go.dev golang.org goproxy.cn', 'go|gofmt|gopls'],
   ['rust', 'rust-lang.org crates.io docs.rs', 'cargo|rustup|rustc'],
   ['ruby', 'ruby-lang.org rubygems.org', 'Ruby|gem'],
   ['rubyonrails', 'rubyonrails.org'],
@@ -1080,7 +1110,7 @@ export const catalog = [
   ['soundhound', 'soundhound.com', 'SoundHound', 'initial'],
   ['audacity', 'audacityteam.org', 'Audacity'],
   ['ableton', 'ableton.com', 'Ableton Live'],
-  ['ego-lite', 'egolite.ai lite.ego.app', 'Ego Lite|com.citrolabs.ego.lite', 'initial'],
+  ['ego-lite', 'egolite.ai lite.ego.app', 'Ego Lite|com.citrolabs.ego.lite|EgoUpdater', 'initial'],
   ['macpaw', 'macpaw.com', 'CleanMyMac|CleanMyMac X'],
   ['meitu', 'meitu.com', '美图秀秀|Meitu', 'initial'],
   ['cctv', 'cctv.com cntv.cn', '央视影音|CCTV', 'initial'],

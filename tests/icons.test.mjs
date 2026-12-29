@@ -106,6 +106,37 @@ test('Chinese service domains identify the product or the shared provider, witho
     assert.equal(appBrand(name), undefined, name);
 });
 
+test('CDN, cloud and research endpoints work for both usage roots and connection hosts', () => {
+  for (const [brand, domains] of Object.entries({
+    alibabacloud: ['aliyuncs.com', 'bucket.oss-cn-hangzhou.aliyuncs.com', 'tbcache.com', 'aliyuncdn.net'],
+    cloudflare: ['cloudflarestorage.com', 'id.r2.cloudflarestorage.com', 'imagedelivery.net', 'pub-example.r2.dev'],
+    tencentcloud: ['smtcdns.com', 'smtcdns.net', 'cdn.smtcdns.net', 'tencentcos.cn', 'myqcloud.com'],
+    baiducloud: ['bcebos.com', 'bj.bcebos.com', 'jomodns.com'],
+    apple: ['cdn-apple.com', 'assets.cdn-apple.com'],
+    trae: ['mchost.guru'], tsinghua: ['tsinghua.edu.cn', 'mirrors.tuna.tsinghua.edu.cn'],
+    netease: ['netease.com', '127.net'], meta: ['fbaipublicfiles.com', 'dl.fbaipublicfiles.com'],
+    'models-dev': ['models.dev'], qwen: ['qwenwork.cn', 'tongyi.aliyun.com'],
+    'google-cloud': ['storage.googleapis.com'], 'neteasecloudmusic': ['music.163.com'],
+    bailian: ['bailian.console.aliyun.com'],
+  })) {
+    for (const domain of domains) {
+      assert.equal(siteBrand(domain), brand, domain);
+      assert.ok(logo('site', domain).includes('/static/icons/brands/' + brand + '.svg'), domain);
+      assert.equal(identityIcon('site', domain.toUpperCase() + '.:443', 18), brandImage(brand, 18));
+    }
+  }
+  assert.equal(siteBrand('fe-static.ima.myqcloud.com'), 'ima');
+  const distribution = 'd111111abcdef8.cloudfront.net';
+  assert.equal(siteBrand(distribution), undefined);
+  assert.match(logo('site', distribution), /Amazon CloudFront.*brands\/amazon-web-services\.svg/);
+  for (const host of ['fakealiyuncs.com', 'cloudflarestorage.com.example.org', 'notsmtcdns.net',
+    'cloudflare.example.org', 'tenant.pages.dev', 'tenant.workers.dev', distribution + '.invalid',
+    'extra.' + distribution, 'example.edu.cn', 'models.dev.example.com']) {
+    assert.equal(siteBrand(host), undefined, host);
+    assert.doesNotMatch(logo('site', host), /<img/, host);
+  }
+});
+
 test('untrusted hosts, public hosting, malformed DNS, IPs and shared origins stay neutral', () => {
   for (const host of [
     'notnetflix.com', 'github.com.evil.invalid', 'evilgithub.com', 'google.com@x.com', 'https://github.com',
@@ -155,6 +186,21 @@ test('macOS helper variants, terminal emulators and versioned tools use precise 
   assert.match(logo('app', 'com.apple.WebKit.Networking'), /data-service="globe"/);
   assert.doesNotMatch(logo('app', 'com.apple.WebKit.Networking'), /safari|brandInitial/);
   for (const n of ['', '@other', 'unknown', 'bad"/path', '<img>']) assert.doesNotMatch(logo('app', n), /data-mac-app/);
+});
+
+test('CLI aliases and system services only match exact process names', () => {
+  for (const [name, brand] of Object.entries({
+    uv: 'uv', UVX: 'uv', 'uv.exe': 'uv', gh: 'github', 'warp-svc': 'cloudflare',
+    'Warp': 'warp', 'go': 'go', 'ossutil': 'alibabacloud', 'tccli': 'tencentcloud',
+    'wecom-agent': 'wecom', GoogleUpdater: 'google', 'ChatGPT Dot': 'openai',
+  })) assert.ok(logo('app', name).includes('/static/icons/brands/' + brand + '.svg'), name);
+  assert.match(logo('app', 'EgoUpdater'), /data-mac-app="EgoUpdater"/);
+  assert.match(logo('app', 'PasswordBreachAgent'), /data-service="shield"/);
+  assert.match(logo('app', 'com.apple.geod'), /data-service="pin"/);
+  assert.match(logo('app', 'AppStoreAgent'), /data-service="download"/);
+  for (const name of ['uvicorn', 'uv-test', 'uv tool', 'gh-proxy', 'accountsd-backup', 'com.apple.unknown'])
+    assert.doesNotMatch(logo('app', name), /<img|data-service=/, name);
+  assert.doesNotMatch(logo('app', ''), /brandInitial|data-mac-app|<img/);
 });
 
 test('only authorized rank results can replace app glyphs and a late batch cannot undo clear', async t => {

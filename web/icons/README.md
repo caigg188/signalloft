@@ -8,6 +8,13 @@
 - `GET /api/usage/app-icons` 需要本机面板认证，沿用应用排行的时段、路径和分页条件。服务端只为查询结果中的应用返回 64 × 64 PNG，不接受指定文件名、应用名或安装路径。暂停统计或关闭应用排行时不取图。清除记录或切换统计设置会丢弃缓存及尚未返回的取图结果。
 - [本机匹配](../../signalloft/app_icons.py)在系统应用、用户应用、输入法目录和可选的[外置应用目录](../../docs/configuration.md#本机专属设置)内查找应用包，含一层子目录。按包名、Bundle ID、显示名和可执行文件名匹配。同名冲突时保留内置显示。仅对命中的应用包调用[系统脚本](../../signalloft/app_icons.jxa)，通过 macOS 自带的 `osascript` 和 [NSWorkspace](https://developer.apple.com/documentation/appkit/nsworkspace/icon%28forfile%3A%29) 批量读取。不运行目标应用，不把本机图标打包分发。
 - 服务端的图标数据只缓存在内存中，上限 8 MiB，五分钟后按需重新索引。页面最多保留 128 个匹配结果。不写入用量数据库，不增加运行时依赖。遇到未安装的应用、取图失败或超时，仍可查看内置图标及统计。
+- 部分辅助进程（如 `ChatterflyServices`、`EgoUpdater`、`wpscloudsvr`）用已核实的可执行文件名查找父应用的 Bundle ID。直接命中优先，父应用缺失或重名时保留回退图标。`uv`、`uvx`、`gh` 等命令行工具可直接使用内置图标。
+
+## 云服务与共享域名
+
+- [阿里云 OSS](https://help.aliyun.com/zh/oss/user-guide/access-oss-via-bucket-domain-name)、[Cloudflare R2](https://developers.cloudflare.com/r2/api/)、[百度云 BOS](https://cloud.baidu.com/doc/BOS/s/ok24dxv39) 和 [Apple CDN](https://support.apple.com/zh-cn/101555) 同时覆盖汇总域名和完整主机名。更具体的产品仍优先，例如 `tongyi.aliyun.com` 显示千问。
+- 在 [V2Fly 4cd51a2](https://github.com/v2fly/domain-list-community/tree/4cd51a28285acfbbc095d6e1d92dd625b9e365f0/data) 的 [qcloud](https://github.com/v2fly/domain-list-community/blob/4cd51a28285acfbbc095d6e1d92dd625b9e365f0/data/qcloud)、[trae](https://github.com/v2fly/domain-list-community/blob/4cd51a28285acfbbc095d6e1d92dd625b9e365f0/data/trae) 等列表核对服务域名。`smtcdns.com` 和 `smtcdns.net` 显示腾讯云，不猜测视频平台。`mchost.guru` 属于 TRAE 的服务域名。
+- [CloudFront 默认分发域名](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/LinkFormat.html)仅在匹配常见分发主机格式时显示 AWS 服务提示，`siteBrand` 保持未指定。其他共享托管站点如 `*.pages.dev`、`*.workers.dev` 和 `*.github.io` 保留独立标记。图标不参与流量归属、应用识别或分流。
 
 ## 数据与许可
 
@@ -39,6 +46,13 @@ SVG 移除文档类型声明和行末空白，缺失 viewBox 时按图形尺寸�
 ## 品牌文件索引
 
 以下是 `brands/` 下的本地文件名，省略扩展名。括号内为有差异的上游名称。链接指向上游文件或网站图标来源，仅用于核对。
+
+### 独立来源与本地标记
+
+- [`uv`](https://github.com/astral-sh/uv/blob/0.9.18/docs/assets/logo-letter.svg) 来自 Astral uv 0.9.18，附 [MIT 许可](licenses/uv.txt)。
+- [`models-dev`](https://github.com/anomalyco/models.dev/blob/ec593eac14bb46d0c364e95b0178398b7ec53fa8/packages/web/public/favicon.svg) 来自 Models.dev，附 [MIT 许可](licenses/models-dev.txt)。
+- [`tsinghua`](https://commons.wikimedia.org/wiki/File:Tsinghua_University_Logo.svg) 采用 Wikimedia Commons 标注为公有领域的清华大学校徽，使用 SVGO 4.0.0 移除未引用的图案并压缩坐标。
+- `netease` 为本站绘制的红底 163 数字标记，仅供区分网易服务。网易云音乐仍用独立图标。
 
 ### Dashboard Icons
 
